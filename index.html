@@ -455,6 +455,7 @@ body.fp .bp{display:none!important}
         <button class="pbtn" data-act="race" aria-pressed="false"><b>🏁 경주</b><span>고리를 차례로 지나 결승까지</span></button>
         <button class="pbtn" data-act="gp" aria-pressed="false"><b>🏎 자동차 경주</b><span>경주 트랙에서 AI 차들과 3바퀴</span></button>
         <button class="pbtn" data-act="surv" aria-pressed="false"><b>🔫 서바이벌</b><span>1인칭 페인트볼 팀전</span></button>
+        <button class="pbtn" data-act="td" aria-pressed="false"><b>🏰 성 지키기</b><span>몰려오는 적을 막는 타워 디펜스</span></button>
         <button class="pbtn" data-act="fireworks"><b>🎆 불꽃놀이</b><span>하늘에 불꽃을 쏘아 올려요</span></button>
       </div>
       <h3>부수기 <span>무너진 블럭은 되돌리기(↶)로 다시 세워요</span></h3>
@@ -2622,6 +2623,7 @@ function setHovered(b) {
 let lastPointer = null, shiftHeld = false;
 function updateHover(cx, cy) {
   lastPointer = [cx, cy];
+  if (TD && TD.on && !TD.brick && !fp) { ghost.visible = false; placement = null; setHovered(null); tdHover(cx, cy); return; }
   if (fp && !(fp.walk && fpBuild)) return;
   if (mode === 'terrain' && !held) {
     ghost.visible = false; placement = null; setHovered(null);
@@ -2905,6 +2907,7 @@ addEventListener('keydown', e => {
   if (!$('galSheet').hidden) { if (e.key === 'Escape') $('galSheet').hidden = true; return; }
   if (!$('playSheet').hidden) { if (e.key === 'Escape') $('playSheet').hidden = true; return; }
   if (SURV && SURV.on) { const k = e.key.toLowerCase(); if (k === 'escape') { if (!document.pointerLockElement) survStop(); return; } if (k === 'r') { svReload(); return; } if (!['g', 'n'].includes(k)) return; }
+  if (TD && TD.on) { const k = e.key.toLowerCase(); if (k === 'escape') { if (fp) tdHeroOff(); else if (TD.brick) tdBrick(false); else if (TD.selTw) tdSelect(null); else if (TD.sel) { TD.sel = null; tdBarSync(); tdHover(0, 0); } else tdStop(); return; } if (fp && k === 'p') { tdHeroOff(); return; } if (!fp && !TD.brick) { const i = '1234'.indexOf(k); if (i >= 0 && k) { TD.sel = TDC.KEYS[i]; tdSelect(null); tdBarSync(); } else if (k === ' ' || k === 'enter') tdStartWave(); else if (k === 'n') $('btnNight').click(); return; } }
   if (RACE && RACE.on) { const k = e.key.toLowerCase(); if (k === 'escape') raceStop(); else if (k === 'c') raceCam(); else if (k === 'n') $('btnNight').click(); return; }
   if (fp) {
     const k = e.key.toLowerCase();
@@ -5866,6 +5869,43 @@ const MODELS = [
     // 나무
     for (const [x, z] of [[6, 6], [104, 6], [6, 104], [104, 104], [14, 74], [96, 36], [40, 14], [70, 96], [28, 96], [84, 14]]) A('nature:소나무', x, 0, z, 0, 3);
   }},
+  {id: 'fdefense', fig: true, name: '브릭 성 지키기 계곡', lv: '보통', board: 96, desc: '88×88 성 지키기 전용 맵. 남쪽 돌담의 두 문(🔴 빨간 깃발) 밖에서 장난감 군단이 몰려와, 생울타리가 갈지자로 막아 둔 계곡을 굽이굽이 지나 북쪽 성의 성문으로 들어와요. 성 마당의 🔵 파란 깃발 자리에 보물 상자가 놓여요. 계곡 곳곳의 돌 망루(4단) 위에 수비대를 놓으면 더 멀리 쏴요. 놀이 상자의 「🏰 성 지키기」를 누르면 바로 시작해요. 🧱 길 바꾸기로 생울타리를 더 쌓아 길을 늘려 볼 수도 있어요.', build(A) {
+    const G = 88;
+    const wallX = (x0, x1, z, c, h) => { for (let k = 0; k < h; k++) runX(A, x0, x1, k * 3, z, c, k % 2 === 1); };
+    const wallZ = (z0, z1, x, c, h) => { for (let k = 0; k < h; k++) runZ(A, z0, z1, k * 3, x, c, k % 2 === 1); };
+    // 바깥 돌담(3단, 넘을 수 없음): 서·동, 남쪽(문 둘: x3~9, x78~84), 북쪽은 성 앞쪽 벽과 이어짐
+    wallZ(4, 60, 0, 12, 3); wallZ(4, 60, G - 1, 12, 3);
+    wallX(1, 2, 4, 12, 3); wallX(10, 77, 4, 12, 3); wallX(85, G - 2, 4, 12, 3);
+    wallX(1, 25, 60, 12, 3); wallX(62, G - 2, 60, 12, 3);
+    // 적이 나오는 곳: 문 밖 빨간 깃발, 문 양옆 돌담 위 가로등
+    for (const x of [6, 81]) A('battle:깃발', x, 0, 1, 0, 0);
+    for (const x of [2, 10, 77, 85]) A('battle:가로등', x, 9, 4, 0, 13);
+    // 생울타리(2단, 초록): 가운데 틈 → 양끝 틈 → 가운데 틈으로 갈지자 길
+    wallX(1, 39, 18, 3, 2); wallX(48, G - 2, 18, 3, 2);
+    wallX(8, 79, 32, 3, 2);
+    wallX(1, 39, 46, 3, 2); wallX(48, G - 2, 46, 3, 2);
+    // 돌 망루 (4×4, 4단 = 12플레이트): 위에 수비대를 놓으면 사거리 +2
+    for (const [x, z] of [[14, 9], [30, 8], [54, 8], [70, 9], [20, 24], [64, 24], [22, 38], [62, 38], [28, 52], [56, 52]]) {
+      for (let y = 0; y < 12; y += 3) fillRect(A, x, z, 4, 4, y, y % 6 ? 13 : 12, 'brick', (y / 3) % 2 === 1);
+      fillRect(A, x, z, 4, 4, 12, 9, 'tile');
+    }
+    // 성 (36×24, 5단 + 성가퀴): 앞벽 가운데 성문(x42~45)
+    const cx0 = 26, cz0 = 60, CW = 36, CD = 24, gate = (x, z) => z === cz0 && x >= 42 && x <= 45;
+    const corner = (x, z) => (x === cx0 || x === cx0 + CW - 1) && (z === cz0 || z === cz0 + CD - 1);
+    for (let y = 0; y < 15; y += 3) wallLayer(A, cx0, cz0, CW, CD, y, y === 12 ? 13 : 12, gate, (y / 3) % 2 === 1);
+    for (let x = cx0; x < cx0 + CW; x++) for (const z of [cz0, cz0 + CD - 1]) if (!gate(x, z) && ((x + z) % 2 === 0 || corner(x, z))) A(BK(1, 1), x, 15, z, 0, 13);
+    for (let z = cz0 + 1; z < cz0 + CD - 1; z++) for (const x of [cx0, cx0 + CW - 1]) if ((x + z) % 2 === 0) A(BK(1, 1), x, 15, z, 0, 13);
+    for (const [x, z] of [[cx0, cz0], [cx0 + CW - 1, cz0], [cx0, cz0 + CD - 1], [cx0 + CW - 1, cz0 + CD - 1]]) A('battle:깃발', x, 18, z, 0, 2);
+    // 성문 위 인방 대신 양옆 기사
+    A('figure:기사', 36, 0, 62, 2, 1, {l: 30, r: 90, ri: 'spear', li: 'shield'}); A('figure:기사', 50, 0, 62, 2, 1, {l: 30, r: 90, ri: 'spear', li: 'shield'});
+    // 성 마당: 파란 깃발(보물 자리), 천막·모닥불·말
+    A('battle:깃발', 43, 0, 75, 0, 1);
+    A('battle:천막', 29, 0, 76, 0, 1); A('battle:천막', 55, 0, 76, 0, 1);
+    A('battle:모닥불', 36, 0, 70, 0, 6); A('battle:모닥불', 51, 0, 70, 0, 6);
+    A('battle:말', 30, 0, 64, 0, 9);
+    // 나무 (성 양옆 바깥, 돌담 안 모서리)
+    for (const [x, z] of [[3, 64], [12, 70], [5, 78], [17, 83], [20, 65], [66, 64], [76, 70], [70, 80], [82, 76], [84, 64], [2, 22], [84, 36], [2, 50], [84, 50]]) A('nature:소나무', x, 0, z, 0, (x + z) % 5 ? 3 : 10);
+  }},
   {id: 'frace', fig: true, name: '자동차 경주장', lv: '어려움', board: 192, desc: '192×192 판에 펼쳐진 자동차 경주 서킷(한 바퀴 약 730칸, 폭 12). 긴 출발 직선, 넓게 도는 1번 코너, S자, 안쪽으로 감기는 복합 코너, 머리핀, 시케인이 이어져요. 굽은 곳엔 빨강·흰 연석, 둘레엔 방호벽, 출발선 위엔 신호등이 있는 출발대가 있어요. 놀이 상자의 「🏎 자동차 경주」를 누르면 출발 칸에 선 경주용 자동차 여섯 대가 신호등이 꺼지면 출발해 3바퀴를 겨뤄요(W/S 가속·브레이크, A/D 핸들, C 시점). 직선 옆엔 지붕 있는 관람석과 응원하는 관중, 안쪽엔 정비고와 관제탑이 있어요.', build(A) {
     const C = raceTrack(), S = C.P.map(p => [p.x + TRK.SX, p.z + TRK.SZ]);
     const dist = (x, z) => { let m = 1e9; for (const p of S) { const d = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (d < m) m = d; } return Math.sqrt(m); };
@@ -7017,6 +7057,7 @@ const _ray2 = new THREE.Raycaster(), _ndc2 = new THREE.Vector2();
 function rayFrom(cx, cy) { const r = renderer.domElement.getBoundingClientRect(); _ndc2.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); _ray2.setFromCamera(_ndc2, camera); return _ray2; }
 // 누르기: 대포알 / 별·숨은 사람 / 스위치. 처리했으면 true
 function playTap(e) {
+  if (TD && TD.on && tdTap(e)) return true;
   if (PLAY.cannon) { shootAt(e.clientX, e.clientY); return true; }
   if (game && (game.kind === 'treasure' || game.kind === 'hide')) {
     const r = rayFrom(e.clientX, e.clientY), objs = game.kind === 'treasure' ? game.items.filter(s => !s.got).map(s => s.mesh) : [game.hidden.mesh];
@@ -7193,6 +7234,9 @@ const MISSIONS = [
   ['gpwin', '🏆', '챔피언', '자동차 경주에서 1등 하기'],
   ['surv', '🎨', '페인트볼 용사', '서바이벌 게임에서 이기기'],
   ['survace', '🎯', '명사수', '서바이벌 한 판에 혼자 4명 아웃시키기'],
+  ['tdwin', '🏰', '성 지킴이', '성 지키기에서 10웨이브 모두 막아 내기'],
+  ['tdperfect', '👑', '철벽 수비', '성 지키기에서 목숨을 하나도 잃지 않고 이기기'],
+  ['tdhero', '🗡', '용감한 기사', '성 지키기 한 판에 1인칭 활로 적 15명 물리치기'],
   ['quake', '💥', '지진 박사', '지진으로 블럭 100개 무너뜨리기', () => [Math.min(100, badgeData.n.quake || 0), 100]],
   ['cannon', '💣', '명포수', '대포알 10번 쏘기', () => [Math.min(10, badgeData.n.cannon || 0), 10]],
   ['lift', '🛗', '엘리베이터', '1인칭으로 엘리베이터 타고 올라가기'],
@@ -8336,6 +8380,7 @@ function raceStart() {
   closePlay(); if (fp) exitFP(); if (typeof game !== 'undefined' && game) stopGame(true); if (spinning) toggleSpin();
   if (RACE.on) raceStop(true);
   if (SURV.on) survStop(true);
+  if (TD.on) tdStop(true);
   raceUI();
   const C = raceTrack(), N = C.N, rot = -tb.r * Math.PI / 2;
   const R = RACE = {on: true, tb, C, y0: tb.y * PH + 0.22, WP: [], WT: [], WN: [], cars: [], t: 0, phase: 'count', cam: RACE.cam || 0, fin: 0, hidden: [], lamps: [], go: 0, endT: 0,
@@ -8758,7 +8803,7 @@ body.surv.svtouch .drivepad{left:max(16px,env(safe-area-inset-left,0px));right:a
   SURV.gunTpl = g;
 }
 function survOpen(opts) {
-  svUI(); closePlay();
+  svUI(); closePlay(); if (TD.on) tdStop(true);
   if (RACE.on) raceStop(true); if (game) stopGame(true);
   const o = opts || {diff: 'normal', n: 4};
   const p = $('svPanel'); $('svHud').hidden = false; document.body.classList.add('surv');
@@ -8981,6 +9026,682 @@ function svSpecCam(dt) {
   controls.target.set(u.x, u.feet, u.z);
 }
 
+// ==== 브릭 성 지키기 (v55): 놀이 상자 '🏰 성 지키기' → 타워 디펜스
+//  🔵 파란 깃발 = 지킬 성(없으면 작품 가운데), 🔴 빨간 깃발 = 적이 나오는 곳(없으면 가장자리에서 가장 먼 곳)
+//  적은 걸어서 갈 수 있는 바닥(walkNodes)을 따라 성으로 옴 → 내 작품의 벽·문·다리·계단이 그대로 길이 됨
+//  웨이브 사이에 궁수·총잡이·대포·물대포를 놓고 강화하고, 🧱 블럭 쌓기로 길을 바꿀 수도 있음
+//  원하면 🗡 내 기사로 1인칭 참전(누르는 곳으로 활 쏘기)
+var TD = {on: false};
+const TDC = {
+  WAVES: 10,
+  DIFF: {easy: {name: '쉬움', hp: 0.7, sp: 0.85, gold: 300, lives: 30, pay: 1.2, spawns: 1, grow: 0.2},
+         normal: {name: '보통', hp: 1.15, sp: 1, gold: 240, lives: 20, pay: 0.9, spawns: 2, grow: 0.27},
+         hard: {name: '어려움', hp: 1.7, sp: 1.12, gold: 200, lives: 10, pay: 0.8, spawns: 2, grow: 0.32}},
+  TOWER: {
+    archer: {name: '궁수', icon: '🏹', cost: 60, range: 14, rate: 0.85, dmg: 14, air: true, fig: '기사', c: 1, pose: {l: 90, r: 60, li: 'bow', ri: ''}, shot: 'arrow', tip: '활을 쏴요 · 하늘의 새도 맞혀요'},
+    gunner: {name: '총잡이', icon: '🔫', cost: 95, range: 12, rate: 0.3, dmg: 7, air: true, fig: '군인', c: 1, pose: {l: 75, r: 90, ri: 'gun'}, shot: 'bullet', tip: '빠르게 쏴요 · 갑옷 입은 적에겐 약해요'},
+    cannon: {name: '대포', icon: '💣', cost: 140, range: 17, rate: 2.3, dmg: 40, splash: 3.2, air: false, part: ['대포', 'battle'], c: 13, shot: 'ball', tip: '여러 적을 한꺼번에 · 새는 못 맞혀요'},
+    water: {name: '물대포', icon: '💧', cost: 100, range: 11, rate: 1.0, dmg: 5, splash: 2.6, slow: 0.45, slowT: 2.4, air: false, part: ['분수', 'play'], c: 8, scale: 0.55, shot: 'water', tip: '맞은 적이 느려져요'}
+  },
+  FOE: {
+    pirate: {name: '해적', fig: '해적', c: 0, hp: 46, sp: 2.6, gold: 5, pose: {ri: 'sword', l: 30, r: 75}},
+    ninja: {name: '닌자', fig: '닌자', c: 5, hp: 30, sp: 4.3, gold: 6, pose: {ri: 'katana', l: 15, r: 120}},
+    viking: {name: '바이킹', fig: '바이킹', c: 11, hp: 170, sp: 1.8, gold: 12, armor: 3, pose: {ri: 'axe', li: 'shield', l: 45, r: 150}},
+    pig: {name: '돼지 떼', animal: '돼지', c: 10, hp: 80, sp: 3.0, gold: 7, h: 1.8},
+    bird: {name: '까마귀', animal: '새', c: 5, hp: 34, sp: 3.4, gold: 7, fly: true, h: 1.2, scale: 1.7},
+    boss: {name: '대장 바이킹', fig: '바이킹', c: 14, hp: 1500, sp: 1.35, gold: 100, armor: 4, scale: 1.9, lives: 5, boss: true, pose: {ri: 'axe', li: 'shield', l: 45, r: 150}}
+  },
+  // 웨이브마다 [종류, 수, 간격(초)] 묶음을 차례로
+  WAVE: [
+    [['pirate', 8, 1.1]],
+    [['pirate', 10, 0.9], ['ninja', 4, 0.7]],
+    [['pig', 6, 1.0], ['pirate', 10, 0.8]],
+    [['ninja', 8, 0.6], ['bird', 6, 1.0], ['pirate', 8, 0.8]],
+    [['pirate', 10, 0.8], ['boss', 1, 2.5], ['viking', 3, 1.4]],
+    [['viking', 6, 1.3], ['ninja', 12, 0.5]],
+    [['bird', 10, 0.8], ['pig', 10, 0.7], ['pirate', 12, 0.6]],
+    [['viking', 10, 1.0], ['ninja', 14, 0.45], ['bird', 8, 0.8]],
+    [['pig', 14, 0.6], ['viking', 10, 0.9], ['ninja', 16, 0.4], ['bird', 10, 0.7]],
+    [['pirate', 16, 0.5], ['boss', 2, 6], ['viking', 12, 0.8], ['bird', 12, 0.6], ['ninja', 16, 0.4]]
+  ],
+  KEYS: ['archer', 'gunner', 'cannon', 'water'],
+  HERO: {dmg: 24, rate: 0.38}
+};
+const tdArrowGeo = new THREE.CylinderGeometry(0.035, 0.035, 1.0, 5).rotateX(Math.PI / 2), tdArrowMat = new THREE.MeshStandardMaterial({color: '#7a5230', roughness: 0.7});
+const tdBulletGeo = new THREE.BoxGeometry(0.07, 0.07, 0.8), tdBulletMat = new THREE.MeshBasicMaterial({color: '#ffe27a'});
+const tdBallGeo = new THREE.SphereGeometry(0.34, 12, 8), tdBallMat = new THREE.MeshStandardMaterial({color: '#25282c', metalness: 0.5, roughness: 0.4});
+const tdWaterGeo = new THREE.SphereGeometry(0.3, 10, 8), tdWaterMat = new THREE.MeshStandardMaterial({color: '#6fd0ff', transparent: true, opacity: 0.8, emissive: '#2b8fd0', emissiveIntensity: 0.3});
+const tdChipGeo = new THREE.BoxGeometry(0.42, 0.3, 0.42), tdChipMats = {};
+const tdChipMat = c => tdChipMats[c] || (tdChipMats[c] = new THREE.MeshStandardMaterial({color: COLORS[c][1], roughness: 0.4}));
+const tdDotGeo = new THREE.CircleGeometry(0.3, 12).rotateX(-Math.PI / 2), tdDotMat = new THREE.MeshBasicMaterial({color: '#ff3b2a', transparent: true, opacity: 0.6, depthWrite: false});
+const tdBarBg = new THREE.MeshBasicMaterial({color: '#111', transparent: true, opacity: 0.6, depthWrite: false}), tdBarFg = ['#4cd964', '#ffcc00', '#ff3b30'].map(c => new THREE.MeshBasicMaterial({color: c, depthWrite: false}));
+const tdBarGeoBg = new THREE.PlaneGeometry(1.5, 0.2), tdBarGeoFg = new THREE.PlaneGeometry(1, 0.13).translate(0.5, 0, 0);
+const tdLvMat = ['#2f7bff', '#dfe6ee', '#ffcf3a'].map(c => new THREE.MeshStandardMaterial({color: c, metalness: 0.35, roughness: 0.35}));
+const tdBaseGeo = new THREE.CylinderGeometry(1.0, 1.1, 0.22, 20);
+const tdRingGeo = new THREE.RingGeometry(0.96, 1, 64).rotateX(-Math.PI / 2);
+const _td = new THREE.Vector3(), _tq = new THREE.Vector3();
+
+// ---- 길: walkNodes의 닿는 칸 + 대각선(양옆이 같은 높이로 트였을 때)
+function tdNav() {
+  const W = walkNodes(), list = [], at = (x, z) => W.nodes.get((x - W.x0) * 4096 + (z - W.z0));
+  let mx = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const arr of W.nodes.values()) for (const n of arr) if (n.reach) { n.i = list.length; list.push(n); mx = [Math.min(mx[0], n.x), Math.max(mx[1], n.x), Math.min(mx[2], n.z), Math.max(mx[3], n.z)]; }
+  const same = (x, z, s) => { const arr = at(x, z); return arr && arr.find(m => m.reach && m.s === s); };
+  for (const n of list) {
+    n.nb = [];
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const arr = at(n.x + dx, n.z + dz); if (!arr) continue; for (const m of arr) { if (!m.reach) continue; const up = m.s - n.s; if (up > (m.ramp || n.ramp ? 9 : 3) || up < -12) continue; n.nb.push(m.i); } }
+  }
+  for (const n of list) {
+    n.wide = n.nb.length >= 4; n.nd = [];
+    for (const [dx, dz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const m = same(n.x + dx, n.z + dz, n.s), a = same(n.x + dx, n.z, n.s), b = same(n.x, n.z + dz, n.s); if (m && a && b && n.nb.includes(a.i) && n.nb.includes(b.i)) n.nd.push(m.i); }
+  }
+  for (const n of list) n.w2 = n.wide && n.nb.every(i => list[i].wide);
+  return {list, at, box: mx};
+}
+const tdCost = m => m.w2 ? 1 : m.wide ? 1.6 : 3;
+// 성까지 거리(다익스트라, 거꾸로) → 칸마다 다음 칸 n.nx
+function tdFlow(nav, c) {
+  const L = nav.list, N = L.length, rev = Array.from({length: N}, () => []);
+  for (const n of L) { for (const j of n.nb) rev[j].push([n.i, 1]); for (const j of n.nd) rev[j].push([n.i, 1.414]); }
+  const D = new Float64Array(N).fill(Infinity), heap = [[0, c.i]]; D[c.i] = 0;
+  const push = it => { heap.push(it); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  while (heap.length) {
+    const [d, ci] = pop(); if (d > D[ci]) continue;
+    const cost = tdCost(L[ci]);
+    for (const [pi, k] of rev[ci]) { const nd = d + cost * k; if (nd < D[pi]) { D[pi] = nd; push([nd, pi]); } }
+  }
+  for (const n of L) {
+    n.td = D[n.i]; n.nx = -1; if (n === c || !isFinite(n.td)) continue;
+    let bd = Infinity;
+    const tryJ = (j, k) => { const v = D[j] + tdCost(L[j]) * k; if (v < bd - 1e-9) { bd = v; n.nx = j; } };
+    for (const j of n.nb) tryJ(j, 1); for (const j of n.nd) tryJ(j, 1.414);
+  }
+}
+function tdNearest(nav, p, ok) {
+  let best = null, bd = Infinity;
+  for (const n of nav.list) { if (ok && !ok(n)) continue; const d = Math.hypot(n.x + 0.5 - p.x, n.z + 0.5 - p.z) + Math.abs(n.s * PH - (p.y || 0)) * 0.5 + (p.pref ? (n.covered ? 3 : 0) + (n.w2 ? 0 : 1.5) : 0); if (d < bd) { bd = d; best = n; } }
+  return best;
+}
+const tdFlagPos = c => {
+  const f = bricks.filter(b => TYPES[b.t].kind === 'flag' && b.c === c && !b.sn), groups = [];
+  for (const b of f) { const p = {x: b.x + b.w / 2, z: b.z + b.d / 2, y: b.y * PH}; const g = groups.find(q => Math.hypot(q.x / q.n - p.x, q.z / q.n - p.z) < 8); if (g) { g.x += p.x; g.z += p.z; g.y += p.y; g.n++; } else groups.push(Object.assign(p, {n: 1})); }
+  return groups.map(g => ({x: g.x / g.n, z: g.z / g.n, y: g.y / g.n}));
+};
+// 성·출발점·길을 정함. 문제가 있으면 안내 글, 없으면 ''
+function tdPrepare(first) {
+  const nav = tdNav();
+  if (nav.list.length < 30) return '걸어 다닐 바닥이 너무 좁아요';
+  if (first || !TD.cpos) {
+    const fb = tdFlagPos(1);
+    let p;
+    if (fb.length) p = fb.sort((a, b) => a.y - b.y)[0];   // 땅에 가장 가까운 파란 깃발
+    else if (bricks.length) { let sx = 0, sz = 0; for (const q of bricks) { sx += q.x + q.w / 2; sz += q.z + q.d / 2; } p = {x: sx / bricks.length, z: sz / bricks.length, y: 0, pref: true}; }   // 블럭이 가장 많이 모인 쪽(무게 중심)
+    else p = {x: 0, z: 0, y: 0, pref: true};
+    const n = tdNearest(nav, p); if (!n) return '성을 놓을 자리가 없어요';
+    TD.cpos = {x: n.x + 0.5, z: n.z + 0.5, y: n.s * PH}; TD.flagCastle = fb.length > 0;
+  }
+  const castle = tdNearest(nav, TD.cpos);
+  if (!castle || Math.hypot(castle.x + 0.5 - TD.cpos.x, castle.z + 0.5 - TD.cpos.z) > 2.5) return '성으로 가는 길이 막혔어요 · 한 군데를 열어 주세요';   // 성이 막힌 곳 안에 갇힘
+  tdFlow(nav, castle);
+  if (first || !TD.spos) {
+    const red = tdFlagPos(0);
+    if (red.length) TD.spos = red.slice(0, 4);
+    else {
+      const [x0, x1, z0, z1] = nav.box, span = Math.hypot(x1 - x0, z1 - z0);
+      let cand = nav.list.filter(n => isFinite(n.td) && !n.covered && n.td > 8 && (n.x === x0 || n.x === x1 || n.z === z0 || n.z === z1));
+      if (!cand.length) cand = nav.list.filter(n => isFinite(n.td) && n.td > 8);
+      cand.sort((a, b) => b.td - a.td);
+      const pick = []; if (cand[0]) pick.push(cand[0]);
+      if (pick.length && (TD.diff || TDC.DIFF.normal).spawns > 1) { const s1 = pick[0], s2 = cand.find(n => Math.hypot(n.x - s1.x, n.z - s1.z) > span * 0.35 && n.td > s1.td * 0.55); if (s2) pick.push(s2); }
+      TD.spos = pick.map(n => ({x: n.x + 0.5, z: n.z + 0.5, y: n.s * PH}));
+    }
+    TD.flagSpawn = red.length > 0;
+  }
+  if (!TD.spos.length) return '적이 나올 곳을 찾지 못했어요';
+  const spawns = TD.spos.map(p => tdNearest(nav, p));
+  if (spawns.some((n, i) => !n || !isFinite(n.td) || Math.hypot(n.x + 0.5 - TD.spos[i].x, n.z + 0.5 - TD.spos[i].z) > 5)) return TD.flagSpawn ? '빨간 깃발에서 성까지 걸어갈 길이 없어요' : '성으로 가는 길이 막혔어요 · 한 군데를 열어 주세요';
+  if (spawns.every(n => n.td < 6)) return '적이 나오는 곳이 성과 너무 가까워요';
+  TD.nav = nav; TD.castle = castle; TD.spawns = spawns; TD.navGen = PLAY.gen;
+  let top = 0; for (const b of bricks) top = Math.max(top, b.y + b.h);
+  TD.airY = Math.min(Math.max(castle.s * PH + 12, top * PH + 3), castle.s * PH + 40);
+  return '';
+}
+// 길 표시(점) + 수비대를 놓을 수 없는 칸
+function tdPathViz() {
+  const S = TD, L = S.nav.list;
+  if (S.dots) { S.root.remove(S.dots); S.dots.dispose && S.dots.dispose(); }
+  S.pathCells = new Map(); const pts = [];
+  for (const sp of S.spawns) { let n = sp, k = 0; while (n && k++ < 6000) { const key = n.x * 8192 + n.z; if (!S.pathCells.has(key)) { S.pathCells.set(key, n.s); pts.push(n); } if (n.nx < 0) break; n = L[n.nx]; } }
+  const im = new THREE.InstancedMesh(tdDotGeo, tdDotMat, Math.max(1, pts.length)), M = new THREE.Matrix4();
+  pts.forEach((n, i) => { M.makeTranslation(n.x + 0.5, n.s * PH + 0.24, n.z + 0.5); im.setMatrixAt(i, M); });
+  im.count = pts.length; im.renderOrder = 3; S.dots = im; S.root.add(im);
+  S.pathLen = pts.length;
+}
+
+// ---- 모양: 성(보물 상자 + 왕관 + 깃발), 적이 나오는 문(빨간 고리)
+function tdCastleMesh() {
+  const g = new THREE.Group();
+  const gold = new THREE.MeshStandardMaterial({color: '#ffcf3a', emissive: '#b87900', emissiveIntensity: 0.4, metalness: 0.45, roughness: 0.3});
+  const wood = new THREE.MeshStandardMaterial({color: '#8a5a2b', roughness: 0.6});
+  const box = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.0, 1.2), wood); box.position.y = 0.5; box.castShadow = true; g.add(box);
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1.8, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), wood); lid.position.y = 1.0; g.add(lid);
+  for (const x of [-0.6, 0.6]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.02, 1.24), gold); b.position.set(x, 0.5, 0); g.add(b); }
+  const lock = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.34, 0.1), gold); lock.position.set(0, 0.85, 0.62); g.add(lock);
+  const crown = new THREE.Group(); crown.position.y = 2.6;
+  crown.add(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.45, 0.4, 16, 1, true), gold));
+  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, sp = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.38, 6), gold); sp.position.set(Math.cos(a) * 0.46, 0.36, Math.sin(a) * 0.46); crown.add(sp); }
+  g.add(crown); g.userData.crown = crown;
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({map: haloTex, color: '#ffe680', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.75})); halo.scale.setScalar(4.5); halo.position.y = 2.4; g.add(halo);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 5.2), new THREE.MeshStandardMaterial({color: '#ddd', metalness: 0.5})); pole.position.set(1.3, 2.6, 0); g.add(pole);
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.8), new THREE.MeshStandardMaterial({color: COLORS[1][1], side: THREE.DoubleSide})); flag.position.set(1.95, 4.75, 0); g.add(flag); g.userData.flag = flag;
+  return g;
+}
+function tdGateMesh() {
+  const g = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.13, 8, 28).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({color: '#ff3b2f', emissive: '#ff2010', emissiveIntensity: 0.6})); ring.position.y = 0.15; g.add(ring);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.05, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: '#ff4030', transparent: true, opacity: 0.3, depthWrite: false})); disc.position.y = 0.1; g.add(disc);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({map: haloTex, color: '#ff6a50', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.6})); halo.scale.setScalar(4); halo.position.y = 1; g.add(halo);
+  return g;
+}
+function tdHeroBow() {
+  const g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({color: '#8a5a2b', roughness: 0.6});
+  const arc = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.022, 6, 20, Math.PI), wood); arc.rotation.z = Math.PI / 2; g.add(arc);
+  const str = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.68), new THREE.MeshBasicMaterial({color: '#eee'})); str.position.x = -0.02; g.add(str);
+  const ar = new THREE.Mesh(tdArrowGeo, tdArrowMat); ar.scale.set(1, 1, 0.8); ar.position.set(0.1, 0, -0.25); g.add(ar); g.userData.arrow = ar;
+  return g;
+}
+
+// ---- 수비대
+const tdStat = tw => { const d = tw.def, lv = tw.lv; return {dmg: Math.round(d.dmg * Math.pow(1.45, lv - 1)), range: d.range + (lv - 1) * 2 + tw.hb, rate: d.rate * Math.pow(0.87, lv - 1)}; };
+const tdUpCost = tw => tw.lv >= 3 ? 0 : Math.round(tw.def.cost * (tw.lv === 1 ? 0.75 : 1.1));
+const tdSellVal = tw => tw.wave === TD.wave && TD.phase === 'build' ? tw.spent : Math.round(tw.spent * 0.7);
+function tdTowerMesh(def, lv) {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(tdBaseGeo, tdLvMat[lv - 1]); base.position.y = 0.11; base.receiveShadow = true; g.add(base); g.userData.base = base;
+  const t = TYPES[def.fig ? byName(def.fig, 'figure') : byName(def.part[0], def.part[1])];
+  const m = new THREE.Mesh(geoFor(t, def.c, def.pose), vcMat()); m.position.y = 0.22; m.castShadow = true; if (def.scale) m.scale.setScalar(def.scale); g.add(m); g.userData.body = m;
+  return g;
+}
+function tdSpot(cx, cy) {
+  const hit = pick(cx, cy); if (!hit) return null;
+  const W = walkNodes(), dir = rayFrom(cx, cy).ray.direction;
+  for (const back of [0.02, 0.15, -0.1]) {
+    const p = hit.point.clone().addScaledVector(dir, -back), arr = W.nodes.get((Math.floor(p.x) - W.x0) * 4096 + (Math.floor(p.z) - W.z0));
+    if (!arr) continue;
+    let best = null, bd = 0.7; for (const n of arr) { const d = Math.abs(n.s * PH - p.y); if (d < bd) { bd = d; best = n; } }
+    if (best) return {n: best, x: best.x + 0.5, z: best.z + 0.5, y: best.s * PH, s: best.s};
+  }
+  return null;
+}
+function tdCheck(sp, k) {
+  const S = TD, def = TDC.TOWER[k];
+  if (!sp) return '평평한 바닥이나 성벽 위를 눌러요';
+  for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const s = S.pathCells.get((sp.n.x + dx) * 8192 + sp.n.z + dz); if (s !== undefined && Math.abs(s - sp.s) < 9) return '적이 지나가는 길(빨간 점)에는 놓을 수 없어요'; }
+  if (Math.hypot(sp.x - S.cpos.x, sp.z - S.cpos.z) < 3) return '성 바로 옆에는 놓을 수 없어요';
+  if (S.towers.some(t => Math.hypot(t.x - sp.x, t.z - sp.z) < (def.part || t.def.part ? 2.4 : 1.8) && Math.abs(t.y - sp.y) < 4)) return '다른 수비대와 너무 가까워요';
+  if (S.gold < def.cost) return '💰 코인이 모자라요 (' + def.cost + ' 필요)';
+  return '';
+}
+function tdPlace(sp, k) {
+  const S = TD, def = TDC.TOWER[k], why = tdCheck(sp, k);
+  if (why) { toast(why); tone(200, 0.12, 'triangle', 0.05); return null; }
+  const tw = {k, def, lv: 1, x: sp.x, z: sp.z, y: sp.y, s: sp.s, th: Math.atan2(S.cpos.x - sp.x, S.cpos.z - sp.z) + Math.PI, cd: 0.3, kills: 0, spent: def.cost, wave: S.wave, hb: Math.min(4, Math.floor(sp.s / 6))};
+  tw.m = tdTowerMesh(def, 1); tw.m.position.set(sp.x, sp.y, sp.z); tw.m.userData.body.rotation.y = tw.th; tw.m.userData.tw = tw;
+  S.root.add(tw.m); S.towers.push(tw); S.gold -= def.cost; shadowDirty = true;
+  sfx.place(); fx('dust', new THREE.Vector3(sp.x, sp.y + 0.3, sp.z), 0.8);
+  if (tw.hb) toast(def.icon + ' 높은 곳이라 사거리 +' + tw.hb);
+  return tw;
+}
+function tdUpgrade(tw) {
+  const S = TD, c = tdUpCost(tw); if (!c) return; if (S.gold < c) { toast('💰 코인이 모자라요 (' + c + ' 필요)'); return; }
+  S.gold -= c; tw.spent += c; tw.lv++; tw.m.userData.base.material = tdLvMat[tw.lv - 1];
+  chime([660, 880, 1175], 0.07, 'triangle', 0.05); for (let i = 0; i < 6; i++) fx('spark', new THREE.Vector3(tw.x, tw.y + 2.5, tw.z), 0.8);
+  tdSelect(tw);
+}
+function tdSell(tw) {
+  const S = TD, v = tdSellVal(tw); S.gold += v; S.root.remove(tw.m); S.towers.splice(S.towers.indexOf(tw), 1); shadowDirty = true;
+  sfx.remove(); fx('dust', new THREE.Vector3(tw.x, tw.y + 0.3, tw.z), 0.9); toast('💰 +' + v); tdSelect(null);
+}
+function tdSelect(tw) {
+  const S = TD; S.selTw = tw;
+  const info = $('tdInfo');
+  if (!tw) { info.hidden = true; S.ring.visible = false; return; }
+  const st = tdStat(tw), up = tdUpCost(tw);
+  S.ring.visible = true; S.ring.position.set(tw.x, tw.y + 0.15, tw.z); S.ring.scale.setScalar(st.range); S.ring.material.color.set('#ffffff');
+  info.innerHTML = `<b>${tw.def.icon} ${tw.def.name} <small>Lv ${tw.lv}${tw.lv >= 3 ? ' (최고)' : ''}</small></b><span>공격 ${st.dmg} · 사거리 ${st.range} · 물리친 적 ${tw.kills}</span>
+<div class="row">${up ? `<button type="button" id="tdUp" ${S.gold < up ? 'class="poor"' : ''}>⬆ 강화 💰${up}</button>` : ''}<button type="button" id="tdSellB" class="ghost">팔기 +${tdSellVal(tw)}</button><button type="button" id="tdInfoX" class="ghost" aria-label="닫기">✕</button></div>`;
+  info.hidden = false;
+  if (up) $('tdUp').onclick = () => tdUpgrade(tw);
+  $('tdSellB').onclick = () => tdSell(tw); $('tdInfoX').onclick = () => tdSelect(null);
+}
+
+// ---- 적
+function tdSpawn(k, si) {
+  const S = TD, def = TDC.FOE[k], sp = S.spawns[si % S.spawns.length];
+  const hp = Math.round(def.hp * S.diff.hp * (1 + S.diff.grow * (S.wave - 1)));
+  const e = {k, def, hp, max: hp, n: sp, x: sp.x + 0.5, z: sp.z + 0.5, y: sp.s * PH, th: 0, ph: Math.random() * 10, slowT: 0, h: (def.h || 4.6) * (def.scale || 1), fly: !!def.fly};
+  if (e.fly) e.y = S.airY - 4;
+  const t = TYPES[def.fig ? byName(def.fig, 'figure') : byName(def.animal, 'animal')];
+  e.t = t; e.m = new THREE.Mesh(geoFor(t, def.c, def.pose ? Object.assign({legs: 'run'}, def.pose) : undefined), vcMat()); if (def.scale) e.m.scale.setScalar(def.scale);
+  const nx = sp.nx >= 0 ? S.nav.list[sp.nx] : S.castle; e.th = Math.atan2(nx.x - sp.x, nx.z - sp.z);
+  e.bar = new THREE.Group(); const bg = new THREE.Mesh(tdBarGeoBg, tdBarBg), fg = new THREE.Mesh(tdBarGeoFg, tdBarFg[0]); fg.position.set(-0.7, 0, 0.01); bg.renderOrder = fg.renderOrder = 8; e.bar.add(bg, fg); e.fg = fg; e.bar.visible = !!def.boss; if (def.boss) e.bar.scale.setScalar(1.8);
+  S.root.add(e.m, e.bar); S.foes.push(e); tdPose(e);
+  fx('smoke', new THREE.Vector3(e.x, e.y + 0.8, e.z), 1.2);
+  if (def.boss) { tdBig('⚠ ' + def.name + ' 등장!', 1.8); tone(110, 0.8, 'sawtooth', 0.06, 70); }
+  return e;
+}
+function tdPose(e) {
+  const def = e.def;
+  if (def.fig) { const ph = Math.floor((TD.t + e.ph) * 7) % 2, pose = Object.assign({}, def.pose, {legs: ph ? 'runB' : 'run'}), k = ph; if (k !== e.pk) { e.pk = k; e.m.geometry = geoFor(e.t, def.c, pose); } }
+  const hop = def.animal === '돼지' ? Math.abs(Math.sin((TD.t + e.ph) * 9)) * 0.35 : e.fly ? Math.sin((TD.t + e.ph) * 5) * 0.35 : 0;
+  e.m.position.set(e.x, e.y + hop, e.z); e.m.rotation.set(0, e.th, e.fly ? Math.sin((TD.t + e.ph) * 14) * 0.25 : 0);
+  e.bar.position.set(e.x, e.y + e.h + 0.7, e.z); e.bar.quaternion.copy(camera.quaternion);
+}
+function tdMoveFoe(e, dt) {
+  const S = TD, L = S.nav.list;
+  if (e.slowT > 0) e.slowT -= dt;
+  let sp = e.def.sp * S.diff.sp * (e.slowT > 0 ? e.slowK || 0.5 : 1) * dt;
+  if (e.fly) {
+    const dx = S.cpos.x - e.x, dz = S.cpos.z - e.z, d = Math.hypot(dx, dz);
+    if (d <= sp + 0.9) return tdLeak(e);
+    e.x += dx / d * sp; e.z += dz / d * sp; e.th = Math.atan2(dx, dz);
+    const ty = d < 8 ? S.cpos.y + 2 + d * 0.5 : S.airY; e.y += (ty - e.y) * Math.min(1, dt * 1.5);
+    e.prog = d * 1.3; return;
+  }
+  let guard = 0;
+  while (sp > 1e-6 && guard++ < 10) {
+    const n = e.n; if (n === S.castle || n.nx < 0) return tdLeak(e);
+    const t = L[n.nx], dx = t.x + 0.5 - e.x, dz = t.z + 0.5 - e.z, d = Math.hypot(dx, dz);
+    if (d > 1e-3) e.tth = Math.atan2(dx, dz);
+    if (d <= sp) { e.x = t.x + 0.5; e.z = t.z + 0.5; sp -= d; e.n = t; } else { e.x += dx / d * sp; e.z += dz / d * sp; sp = 0; }
+  }
+  if (e.tth !== undefined) { let d = e.tth - e.th; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; e.th += Math.max(-10 * dt, Math.min(10 * dt, d)); }
+  const nn = e.n.nx >= 0 ? L[e.n.nx] : e.n, f = Math.min(1, Math.hypot(e.x - e.n.x - 0.5, e.z - e.n.z - 0.5));
+  e.y += (e.n.s * PH * (1 - f) + nn.s * PH * f - e.y) * Math.min(1, dt * 14);
+  e.prog = e.n.td;
+}
+function tdLeak(e) {
+  const S = TD; if (e.dead) return; e.dead = true; e.leak = true;
+  S.lives = Math.max(0, S.lives - (e.def.lives || 1)); S.lost += e.def.lives || 1;
+  S.root.remove(e.m, e.bar);
+  const p = new THREE.Vector3(S.cpos.x, S.cpos.y + 1.2, S.cpos.z); fx('flash', p, 1.2); fx('smoke', p, 1);
+  tone(180, 0.25, 'sawtooth', 0.06, 90); S.hurtT = 0.5; S.castleHit = 0.6;
+  if (S.lives <= 0 && !S.done) tdEnd(false);
+}
+function tdHurt(e, dmg, by, opt = {}) {
+  if (e.dead) return;
+  const real = Math.max(1, dmg - (opt.pierce ? 0 : e.def.armor || 0));
+  e.hp -= real; e.bar.visible = true;
+  const r = Math.max(0, e.hp / e.max); e.fg.scale.x = r * 1.4; e.fg.material = tdBarFg[r > 0.6 ? 0 : r > 0.3 ? 1 : 2];
+  if (opt.slow) { e.slowT = Math.max(e.slowT, opt.slowT); e.slowK = 1 - opt.slow; }
+  if (e.hp <= 0) tdKill(e, by);
+}
+function tdKill(e, by) {
+  const S = TD; e.dead = true;
+  const g = Math.round(e.def.gold * S.diff.pay); S.gold += g; S.kills++; if (by && by !== 'me') by.kills = (by.kills || 0) + 1;
+  if (by === 'me') { S.heroKills++; if (S.heroKills === 15) earn('tdhero'); }
+  const p = new THREE.Vector3(e.x, e.y + e.h * 0.5, e.z);
+  fx('dust', p, 1 + (e.def.scale || 1) * 0.3); for (let i = 0; i < 4; i++) fx('spark', p, 0.7);
+  const n = e.def.boss ? 22 : 7, c = e.def.c;
+  for (let i = 0; i < n; i++) { const m = new THREE.Mesh(tdChipGeo, tdChipMat(i % 3 ? c : 9)); m.position.copy(p); m.rotation.set(Math.random() * 3, Math.random() * 3, 0); S.root.add(m); S.chips.push({m, v: new THREE.Vector3(rnd(-1, 1), rnd(0.8, 1.8), rnd(-1, 1)).multiplyScalar(e.def.boss ? 6 : 4), t: 0, w: new THREE.Vector3(rnd(-8, 8), rnd(-8, 8), 0)}); }
+  if (gate('tdpop', 50)) { tone(e.def.boss ? 330 : 620 + Math.random() * 200, 0.08, 'square', 0.035 * camAtt(p)); noise(0.08, 0.12 * camAtt(p), 1800); }
+  if (e.def.boss) { chime([523, 659, 784], 0.1, 'square', 0.05); tdBig('대장을 물리쳤어요! 💰+' + g, 1.6); }
+  S.root.remove(e.m, e.bar);
+  S.coinT = 0.35;
+}
+
+// ---- 쏘기
+function tdTarget(tw, st) {
+  let best = null, bp = Infinity;
+  for (const e of TD.foes) {
+    if (e.dead || (e.fly && !tw.def.air)) continue;
+    const d = Math.hypot(e.x - tw.x, e.z - tw.z); if (d > st.range) continue;
+    const p = e.fly ? e.prog : e.prog + (e.def.boss ? -0.5 : 0); if (p < bp) { bp = p; best = e; }
+  }
+  return best;
+}
+const tdChest = e => new THREE.Vector3(e.x, e.y + e.h * 0.55, e.z);
+function tdFire(tw, e, st) {
+  const S = TD, def = tw.def, body = tw.m.userData.body;
+  tw.th = Math.atan2(e.x - tw.x, e.z - tw.z); body.rotation.y = tw.th;
+  let o;
+  const M = body.geometry.userData.muzzle;
+  if (M) { tw.m.updateMatrixWorld(true); o = new THREE.Vector3(M[0][0], M[0][1], M[0][2]).applyMatrix4(body.matrixWorld); }
+  else o = new THREE.Vector3(tw.x + Math.sin(tw.th) * 0.6, tw.y + (def.fig ? 3.3 : 1.4), tw.z + Math.cos(tw.th) * 0.6);
+  const tp = tdChest(e), d = o.distanceTo(tp), a = camAtt(o);
+  let shot;
+  if (def.shot === 'arrow') { shot = {geo: tdArrowGeo, mat: tdArrowMat, T: Math.max(0.2, d / 30), arc: d * 0.09, home: e}; if (gate('tdbow', 50)) tone(900, 0.05, 'triangle', 0.035 * a, 500); }
+  else if (def.shot === 'bullet') { shot = {geo: tdBulletGeo, mat: tdBulletMat, T: Math.max(0.05, d / 110), arc: 0, home: e}; fx('flash', o, 0.35); if (gate('tdgun', 45)) sfx.shot(a * 0.6); }
+  else if (def.shot === 'ball') {
+    const T = 0.45 + d / 30, v = e.fly ? 0 : e.def.sp * S.diff.sp * (e.slowT > 0 ? e.slowK || 0.5 : 1), lead = tp.clone();
+    if (v && e.tth !== undefined) { lead.x += Math.sin(e.tth) * v * T * 0.8; lead.z += Math.cos(e.tth) * v * T * 0.8; }
+    lead.y = e.y + 0.3;
+    shot = {geo: tdBallGeo, mat: tdBallMat, T, arc: 1.5 + d * 0.22, dest: lead, splash: def.splash};
+    fx('flash', o, 0.9); fx('smoke', o, 0.8); sfx.boom(a * 0.5);
+    tw.kick = 0.2;
+  } else { shot = {geo: tdWaterGeo, mat: tdWaterMat, T: 0.3 + d / 26, arc: d * 0.13, dest: tp.clone().setY(e.y + 0.4), splash: def.splash, slow: def.slow, slowT: def.slowT}; if (gate('tdwater', 80)) noise(0.25, 0.1 * a, 1200, 'bandpass'); }
+  const m = new THREE.Mesh(shot.geo, shot.mat); m.position.copy(o); S.root.add(m);
+  S.shots.push(Object.assign(shot, {m, o: o.clone(), t: 0, dmg: st.dmg, by: tw, last: tp.clone()}));
+}
+function tdShotStep(dt) {
+  const S = TD;
+  for (let i = S.shots.length - 1; i >= 0; i--) {
+    const s = S.shots[i]; s.t += dt; const k = Math.min(1, s.t / s.T);
+    if (s.home && !s.home.dead) s.last.copy(tdChest(s.home));
+    const dest = s.dest || s.last;
+    _td.copy(s.o).lerp(dest, k); _td.y += s.arc * 4 * k * (1 - k);
+    if (s.geo !== tdBallGeo && s.geo !== tdWaterGeo) { _tq.copy(s.o).lerp(dest, Math.min(1, k + 0.05)); _tq.y += s.arc * 4 * (k + 0.05) * (0.95 - k); s.m.position.copy(_td); s.m.lookAt(_tq); }
+    else s.m.position.copy(_td);
+    if (s.geo === tdWaterGeo && Math.random() < 0.5) fx('smoke', _td, 0.25);
+    if (k < 1) continue;
+    S.root.remove(s.m); S.shots.splice(i, 1);
+    if (s.splash) {
+      const p = dest;
+      for (const e of S.foes) if (!e.dead && !e.fly && Math.hypot(e.x - p.x, e.z - p.z) < s.splash && Math.abs(e.y - p.y) < 3.5) tdHurt(e, s.dmg, s.by, s.slow ? {slow: s.slow, slowT: s.slowT} : {pierce: true});
+      if (s.slow) { for (let j = 0; j < 4; j++) fx('smoke', p.clone().add(new THREE.Vector3(rnd(-1, 1), 0.3, rnd(-1, 1))), 0.6); }
+      else { fx('flash', p, 1.3); fx('dust', p, 1.2); fx('smoke', p, 1); for (let j = 0; j < 5; j++) fx('spark', p, 0.8); sfx.boom(camAtt(p) * 0.6); }
+    } else if (s.home && !s.home.dead) { tdHurt(s.home, s.dmg, s.by, s.by === 'me' ? {pierce: true} : {}); if (gate('tdhit', 40)) noise(0.04, 0.08 * camAtt(dest), 2200); }
+  }
+}
+
+// ---- 1인칭 참전: 내 기사 (누르는 곳으로 활)
+function tdHero() {
+  const S = TD; if (!S.on || S.done) return;
+  if (S.hero) { tdHeroOff(); return; }
+  tdSelect(null); tdBrick(false);
+  const L = S.nav.list, c = S.castle;
+  let spot = null, bd = Infinity;
+  for (const n of L) { if (!n.w2 || !isFinite(n.td)) continue; const d = Math.hypot(n.x - c.x, n.z - c.z); if (d >= 2.5 && d < bd && !S.towers.some(t => Math.hypot(t.x - n.x - 0.5, t.z - n.z - 0.5) < 1.5)) { bd = d; spot = n; } }
+  if (!spot) spot = c;
+  const face = (() => { const sp = S.spawns[0], a = Math.atan2(sp.x - spot.x, sp.z - spot.z); return Math.round((((-a / (Math.PI / 2)) % 4) + 4) % 4) % 4; })();
+  const fig = normalize({t: byName('기사', 'figure'), r: face, x: spot.x - (face % 2 ? 0 : 1), y: spot.s, z: spot.z - (face % 2 ? 1 : 0), c: 1, pose: {l: 90, r: 60, li: 'bow', ri: ''}});
+  addBrick(fig, false); S.heroFig = fig; enterFP(fig);
+  if (!fp || !fp.walk) { removeBrick(fig); S.heroFig = null; toast('여기서는 1인칭으로 들어갈 수 없어요'); return; }
+  S.hero = true; S.heroCd = 0;
+  if (!S.bow) S.bow = tdHeroBow(); if (!camera.parent) { scene.add(camera); S.camAdded = true; } camera.add(S.bow); S.bow.scale.setScalar(0.55); S.bow.position.set(0.34, -0.27, -0.62); S.bow.rotation.set(0, 0.25, 0.15);
+  document.body.classList.add('tdhero'); document.body.classList.toggle('tdtouch', matchMedia('(pointer: coarse)').matches); updatePad(); tdBarSync();
+  toast(matchMedia('(pointer: coarse)').matches ? '🗡 화면을 누르는 곳(또는 🏹)으로 활을 쏴요 · 끌어서 둘러보기' : '🗡 클릭하는 곳으로 활을 쏴요 · 드래그로 둘러보기 · WASD 걷기 · Esc 위에서 보기');
+}
+function tdHeroOff() {
+  const S = TD; if (!S.hero) return;
+  S.hero = false; if (S.bow) camera.remove(S.bow);
+  if (fp) exitFP();
+  if (S.heroFig && S.heroFig._ix) removeBrick(S.heroFig); S.heroFig = null;
+  document.body.classList.remove('tdhero'); updatePad(); tdBarSync();
+}
+function tdHeroShoot(cx, cy) {
+  const S = TD; if (!S.hero || !fp || S.heroCd > 0 || S.done) return;
+  S.heroCd = TDC.HERO.rate;
+  const r = rayFrom(cx, cy).ray, o = r.origin.clone(), dir = r.direction.clone();
+  let best = null, bd = 90;
+  const wall = pick(cx, cy); if (wall) bd = Math.min(bd, wall.distance);
+  for (const e of S.foes) { if (e.dead) continue; const w = 0.75 * (e.def.scale || 1), t = svRayBox(o, dir, [e.x - w, e.x + w, e.y, e.y + e.h, e.z - w, e.z + w]); if (t !== null && t < bd) { bd = t; best = e; } }
+  const start = o.clone().addScaledVector(dir, 0.8).add(new THREE.Vector3(0, -0.15, 0)), end = o.clone().addScaledVector(dir, bd);
+  const m = new THREE.Mesh(tdArrowGeo, tdArrowMat); m.position.copy(start); S.root.add(m);
+  S.shots.push({geo: tdArrowGeo, mat: tdArrowMat, m, o: start, t: 0, T: Math.max(0.08, bd / 70), arc: bd * 0.015, home: best, dest: best ? null : end, last: end.clone(), dmg: TDC.HERO.dmg, by: 'me'});
+  tone(820, 0.06, 'triangle', 0.05, 420); if (S.bow) S.bow.userData.arrow.visible = false;
+}
+
+// ---- 화면
+function tdUI() {
+  if ($('tdHud')) return;
+  const st = document.createElement('style');
+  st.textContent = `#tdHud{position:fixed;inset:0;pointer-events:none;z-index:7;color:#fff;font-family:inherit}
+#tdHud [hidden]{display:none!important}
+#tdHud button{font:inherit;font-weight:800;border:0;border-radius:12px;cursor:pointer;pointer-events:auto}
+#tdTop{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);display:flex;gap:6px}
+#tdTop span{background:rgba(16,20,26,.8);border-radius:12px;padding:7px 12px;font-weight:800;font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#tdTop span.hurt{background:#c62a20}#tdTop span.pop{background:#8a6a00}
+#tdExit{position:absolute;left:12px;top:calc(env(safe-area-inset-top,0px) + 10px);padding:9px 13px;background:rgba(255,255,255,.93);color:#1b2a34}
+#tdBar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:min(640px,calc(100vw - 16px));background:rgba(16,20,26,.82);border-radius:16px;padding:8px;display:flex;flex-direction:column;gap:7px;pointer-events:auto}
+#tdBar .tw{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#tdBar .tw button{background:#f4f6f8;color:#1b2a34;padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:1px;min-height:58px;line-height:1.15}
+#tdBar .tw button i{font-style:normal;font-size:22px}#tdBar .tw button small{font-size:12px;font-weight:700;color:#7a5a00}
+#tdBar .tw button[aria-pressed=true]{background:#ffd54a;box-shadow:inset 0 0 0 3px #1b2a34}
+#tdBar .tw button.poor{opacity:.45}
+#tdBar .act{display:flex;gap:6px}
+#tdBar .act button{background:#e9ecef;color:#1b2a34;padding:10px 12px;font-size:15px;min-height:46px}
+#tdBar .act button[aria-pressed=true]{background:#ffd54a}
+#tdBar .act .go{flex:1;background:#2fb350;color:#fff;font-size:17px}#tdBar .act .go:disabled{background:#6b7780;color:#ddd}
+#tdBar .warn{background:#c62a20;border-radius:10px;padding:6px 10px;font-size:14px;font-weight:700}
+#tdBar .prog{flex:1;display:flex;align-items:center;padding:0 10px;font-weight:800;font-size:15px}
+#tdInfo{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 158px);background:rgba(255,255,255,.97);color:#1b2a34;border-radius:14px;padding:10px 12px;width:min(360px,calc(100vw - 24px));pointer-events:auto;box-shadow:0 6px 24px rgba(0,0,0,.3);display:flex;flex-direction:column;gap:4px;font-size:14px}
+#tdInfo b{font-size:16px}#tdInfo small{color:#5b6670}#tdInfo .row{display:flex;gap:6px;margin-top:4px}
+#tdInfo button{padding:9px 12px;background:#1b2a34;color:#fff}#tdInfo button.ghost{background:#e9ecef;color:#1b2a34}#tdInfo button.poor{opacity:.5}
+#tdBig{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);font-size:min(9vw,56px);font-weight:900;text-shadow:0 4px 14px rgba(0,0,0,.6);white-space:nowrap;text-align:center}
+#tdX{position:absolute;left:50%;top:50%;width:24px;height:24px;transform:translate(-50%,-50%);display:none}
+#tdX:before,#tdX:after{content:'';position:absolute;background:#fff;box-shadow:0 0 2px #000}#tdX:before{left:11px;top:0;width:2px;height:24px}#tdX:after{top:11px;left:0;height:2px;width:24px}
+#tdShoot{position:absolute;right:24px;bottom:calc(env(safe-area-inset-bottom,0px) + 250px);width:84px;height:84px;border-radius:50%!important;background:#e8412c!important;color:#fff!important;font-size:32px!important;display:none;touch-action:none;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+body.tdhero #tdX{display:block}body.tdhero.tdtouch #tdShoot{display:block}
+#tdHurt{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 50%,rgba(255,40,30,.5) 100%)}
+#tdPanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(255,255,255,.97);color:#1b2a34;border-radius:16px;padding:18px 20px;width:min(400px,92vw);max-height:88vh;overflow:auto;pointer-events:auto;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+#tdPanel h3{margin:0 0 6px;font-size:21px}#tdPanel .sub{margin:0 0 8px;color:#5b6670;font-size:14px}
+#tdPanel ul{margin:6px 0 8px;padding-left:18px;font-size:14.5px;line-height:1.55;color:#33404a}
+#tdPanel .seg{display:flex;gap:6px;margin:6px 0 10px}#tdPanel .seg button{flex:1;background:#e9ecef;color:#1b2a34;padding:10px 6px}#tdPanel .seg button[aria-pressed=true]{background:#1b2a34;color:#fff}
+#tdPanel .row{display:flex;gap:8px;margin-top:12px;justify-content:flex-end;flex-wrap:wrap}#tdPanel .row button{padding:11px 18px;background:#1b2a34;color:#fff;font-size:16px}#tdPanel .row button.ghost{background:#e9ecef;color:#1b2a34}
+#tdPanel table{width:100%;border-collapse:collapse;font-size:15px}#tdPanel td{padding:5px 6px;border-top:1px solid #e6e8ea}#tdPanel td:last-child{text-align:right;font-weight:800}
+body.tdef header.top,body.tdef .tray,body.tdef #hud,body.tdef .fpbar,body.tdef #playHud{display:none!important}
+body.tdef.tdbrick .tray{display:block!important}
+body.tdef.tdbrick #tdBar .tw,body.tdef.tdbrick #tdTop,body.tdef.tdbrick #tdExit{display:none}body.tdef.tdbrick #tdBar{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 10px);width:min(420px,calc(100vw - 16px))}
+#tdBar .act button:disabled{opacity:.45}
+body.tdef:not(.tdtouch) .drivepad{display:none!important}body.tdhero #tdBar .tw,body.tdhero #tdInfo{display:none!important}
+body.tdhero.tdtouch .drivepad{left:max(16px,env(safe-area-inset-left,0px));right:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 120px)!important}
+body.tdhero #tdBar{width:auto;left:auto;right:12px;transform:none;top:calc(env(safe-area-inset-top,0px) + 10px);bottom:auto;background:none;padding:0}
+@media (max-width:640px){#tdTop{top:calc(env(safe-area-inset-top,0px) + 56px)}#tdTop span{font-size:15px;padding:6px 9px}#tdBar .act button{padding:9px 9px;font-size:14px}#tdBar .act button span{display:none}#tdInfo{bottom:calc(env(safe-area-inset-bottom,0px) + 150px)}}
+@media (max-height:520px){#tdBar{width:auto;left:auto;right:8px;transform:none;bottom:8px;max-width:330px}#tdBar .tw button{min-height:48px}#tdBar .tw button i{font-size:18px}#tdBar .act button span{display:none}#tdInfo{left:12px;transform:none;bottom:8px;width:300px}#tdTop{left:auto;right:8px;transform:none;top:8px}}`;
+  document.head.appendChild(st);
+  const d = document.createElement('div'); d.id = 'tdHud'; d.hidden = true;
+  d.innerHTML = `<div id="tdHurt"></div><div id="tdTop"><span id="tdLives"></span><span id="tdGold"></span><span id="tdWave"></span></div>
+<button id="tdExit" type="button">✕ 그만</button><div id="tdBig"></div><div id="tdX"></div><button id="tdShoot" type="button" aria-label="활 쏘기">🏹</button>
+<div id="tdInfo" hidden></div><div id="tdBar"><div class="tw" id="tdTw"></div><div class="act" id="tdAct"></div></div><div id="tdPanel" hidden></div>`;
+  document.body.appendChild(d);
+  $('tdExit').addEventListener('click', () => tdStop());
+  $('tdShoot').addEventListener('pointerdown', e => { e.preventDefault(); const r = dom.getBoundingClientRect(); tdHeroShoot(r.left + r.width / 2, r.top + r.height / 2); });
+}
+function tdBig(text, sec) { const S = TD; $('tdBig').innerHTML = text; clearTimeout(S.bigT); if (sec) S.bigT = setTimeout(() => { if (TD === S) $('tdBig').textContent = ''; }, sec * 1000); }
+function tdBarSync() {
+  const S = TD; if (!S.on) return;
+  $('tdTw').innerHTML = TDC.KEYS.map((k, i) => { const d = TDC.TOWER[k]; return `<button type="button" data-k="${k}" aria-pressed="${S.sel === k}" class="${S.gold < d.cost ? 'poor' : ''}" title="${d.tip} (${i + 1})"><i>${d.icon}</i>${d.name}<small>💰${d.cost}</small></button>`; }).join('');
+  $('tdTw').querySelectorAll('button').forEach(b => b.onclick = () => { S.sel = b.dataset.k; tdSelect(null); if (S.sel) toast(TDC.TOWER[S.sel].icon + ' ' + TDC.TOWER[S.sel].name + ' · ' + TDC.TOWER[S.sel].tip + ' · 놓을 곳을 눌러요'); tdBarSync(); });
+  const act = [];
+  if (S.hero) act.push(`<button type="button" id="tdHeroB" aria-pressed="true">⬆ 위에서 보기</button>`);
+  else if (S.brick) act.push(`<button type="button" id="tdUndoB" ${history.length > S.histMark ? '' : 'disabled'}>↶<span> 되돌리기</span></button><button type="button" id="tdBrickB" class="go">✓ 다 쌓았어요</button>`);
+  else if (S.done) act.push(`<div class="prog">${S.win ? '🏆 성을 지켜 냈어요!' : '😵 성을 빼앗겼어요'}</div>`);
+  else {
+    if (S.phase === 'build') {
+      if (S.blocked) act.push(`<div class="warn">⚠ ${S.blocked}</div>`);
+      act.push(`<button type="button" id="tdBrickB">🧱 길<span> 바꾸기</span></button>`);
+    } else act.push(`<button type="button" id="tdFast" aria-pressed="${S.fast > 1}">⏩ 2배</button><button type="button" id="tdPause" aria-pressed="${!!S.pause}">${S.pause ? '▶<span> 계속</span>' : '❚❚<span> 멈춤</span>'}</button>`);
+    act.push(`<button type="button" id="tdHeroB" aria-pressed="false">🗡 1인칭</button>`);
+    if (S.phase === 'build') act.push(`<button type="button" class="go" id="tdGo" ${S.blocked ? 'disabled' : ''}>▶ 웨이브 ${S.wave + 1} 시작</button>`);
+    else act.push(`<div class="prog" id="tdProg"></div>`);
+  }
+  $('tdAct').innerHTML = act.join('');
+  const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
+  on('tdGo', tdStartWave); on('tdUndoB', () => { if (history.length > S.histMark) undo(); tdBarSync(); }); on('tdHeroB', tdHero); on('tdBrickB', () => tdBrick(!S.brick));
+  on('tdFast', () => { S.fast = S.fast > 1 ? 1 : 2; tdBarSync(); }); on('tdPause', () => { S.pause = !S.pause; tdBig(S.pause ? '⏸ 잠깐 멈춤' : '', S.pause ? 0 : 0.01); tdBarSync(); });
+  if (S.selTw && !S.selTw.m.parent) tdSelect(null); else if (S.selTw) tdSelect(S.selTw);
+}
+// 🧱 길 바꾸기: 웨이브 사이에 평소처럼 블럭을 놓고 빼서 적이 지나갈 길을 바꿈
+function tdBrick(on) {
+  const S = TD; if (!S.on || (on && (S.phase !== 'build' || S.hero || S.done))) return;
+  if (!!S.brick === !!on) return;
+  S.brick = !!on; document.body.classList.toggle('tdbrick', S.brick); tdSelect(null); S.prev.visible = false;
+  if (S.brick) { S.selBefore = S.sel; S.sel = null; toast('🧱 블럭을 놓고 빼서 길을 바꿔요 · 빨간 점이 새 길이에요 · 다 하면 [✓ 다 쌓았어요]'); }
+  else { S.sel = S.selBefore || null; ghost.visible = false; setHovered(null); }
+  updatePad(); tdBarSync();
+}
+function tdHover(cx, cy) {
+  const S = TD, P = S.prev;
+  if (!S.sel || S.done || fp || S.brick) { P.visible = false; dom.style.cursor = ''; return; }
+  const sp = tdSpot(cx, cy); if (!sp) { P.visible = false; dom.style.cursor = ''; return; }
+  const ok = !tdCheck(sp, S.sel), def = TDC.TOWER[S.sel];
+  P.visible = true; P.position.set(sp.x, sp.y + 0.15, sp.z); P.scale.setScalar(def.range + Math.min(4, Math.floor(sp.s / 6)));
+  P.material.color.set(ok ? '#55e07a' : '#ff5a4a'); dom.style.cursor = ok ? 'pointer' : 'not-allowed';
+}
+// 누르기 (playTap에서 먼저 부름). 처리했으면 true
+function tdTap(e) {
+  const S = TD; if (!S.on) return false;
+  if (fp) { if (S.hero) { tdHeroShoot(e.clientX, e.clientY); return true; } return false; }
+  if (S.brick) return false;
+  if (S.done || !$('tdPanel').hidden) return true;
+  const r = rayFrom(e.clientX, e.clientY), h = r.intersectObjects(S.towers.map(t => t.m), true)[0];
+  if (h) { let o = h.object; while (o && !o.userData.tw) o = o.parent; if (o) { tdSelect(S.selTw === o.userData.tw ? null : o.userData.tw); return true; } }
+  if (!S.sel) { if (S.selTw) tdSelect(null); else toast('아래에서 놓을 수비대를 골라요'); return true; }
+  tdPlace(tdSpot(e.clientX, e.clientY), S.sel); tdBarSync();
+  return true;
+}
+
+// ---- 시작·웨이브·끝
+function tdOpen(opts) {
+  tdUI(); closePlay();
+  if (RACE.on) raceStop(true); if (SURV.on) survStop(true); if (game) stopGame(true); if (TD.on) tdStop(true);
+  const o = opts || {diff: 'normal'}, p = $('tdPanel');
+  $('tdHud').hidden = false; document.body.classList.add('tdef'); $('tdBar').hidden = true; $('tdTop').hidden = true; $('tdExit').hidden = true;
+  const best = k => badgeData.best['td_' + k];
+  const draw = () => {
+    const b = best(o.diff);
+    p.innerHTML = `<h3>🏰 브릭 성 지키기</h3><p class="sub">내 작품이 싸움터! 몰려오는 장난감 군단으로부터 보물 상자를 지켜요</p>
+<ul><li>적은 <b>걸어갈 수 있는 길</b>을 따라 성으로 와요 · 벽·문·다리가 그대로 길이 돼요</li><li>🔵 파란 깃발 = 지킬 성, 🔴 빨간 깃발 = 적이 나오는 곳 (없으면 알아서 정해요)</li>
+<li>웨이브 사이에 수비대를 놓고 눌러서 강화해요 · 성벽 위에 놓으면 더 멀리 쏴요</li><li>🧱 길 바꾸기로 블럭을 쌓아 길을 돌리고, 🗡 1인칭으로 내 기사가 직접 활을 쏠 수도 있어요</li></ul>
+<div><b>난이도</b></div><div class="seg" id="tdD">${Object.keys(TDC.DIFF).map(k => `<button type="button" data-d="${k}" aria-pressed="${o.diff === k}">${TDC.DIFF[k].name}</button>`).join('')}</div>
+<p class="sub">${TDC.DIFF[o.diff].name}: 목숨 ${TDC.DIFF[o.diff].lives} · 시작 코인 ${TDC.DIFF[o.diff].gold} · 웨이브 ${TDC.WAVES}${b ? ' · 최고 기록 ' + (b >= TDC.WAVES ? '🏆 모두 막음' : b + '웨이브') : ''}</p>
+<div class="row"><button class="ghost" type="button" id="tdCancel">닫기</button><button type="button" id="tdStart">시작</button></div>`;
+    p.querySelectorAll('#tdD button').forEach(bt => bt.onclick = () => { o.diff = bt.dataset.d; draw(); });
+    $('tdCancel').onclick = () => { p.hidden = true; $('tdHud').hidden = true; document.body.classList.remove('tdef'); };
+    $('tdStart').onclick = () => tdBegin(o);
+  };
+  draw(); p.hidden = false; $('tdBig').textContent = '';
+}
+function tdBegin(o) {
+  tdUI(); $('tdPanel').hidden = true;
+  if (fp) exitFP(); if (spinning) toggleSpin(false);
+  TD = {on: true, opts: o, diff: TDC.DIFF[o.diff] || TDC.DIFF.normal, root: new THREE.Group(), towers: [], foes: [], shots: [], chips: [], queue: [], t: 0, wave: 0, phase: 'build', fast: 1, kills: 0, heroKills: 0, lost: 0, sel: 'archer'};
+  const S = TD; S.gold = S.diff.gold; S.lives = S.diff.lives; S.histMark = history.length; scene.add(S.root);   // 되돌리기는 이 판에서 쌓은 블럭까지만
+  const why = tdPrepare(true);
+  if (why) { scene.remove(S.root); TD = {on: false}; $('tdHud').hidden = true; document.body.classList.remove('tdef'); toast('🏰 ' + why + ' · 예시 「브릭 성 지키기 계곡」을 불러오면 바로 할 수 있어요'); return; }
+  S.castleM = tdCastleMesh(); S.castleM.position.set(S.cpos.x, S.cpos.y, S.cpos.z); S.castleM.rotation.y = Math.atan2(S.spos[0].x - S.cpos.x, S.spos[0].z - S.cpos.z); S.root.add(S.castleM);
+  S.gates = S.spawns.map(n => { const g = tdGateMesh(); g.position.set(n.x + 0.5, n.s * PH, n.z + 0.5); S.root.add(g); return g; });
+  S.ring = new THREE.Mesh(tdRingGeo, new THREE.MeshBasicMaterial({color: '#fff', transparent: true, opacity: 0.8, depthWrite: false})); S.ring.visible = false; S.ring.renderOrder = 4; S.root.add(S.ring);
+  S.prev = new THREE.Mesh(tdRingGeo, new THREE.MeshBasicMaterial({color: '#55e07a', transparent: true, opacity: 0.85, depthWrite: false})); S.prev.visible = false; S.prev.renderOrder = 4; S.root.add(S.prev);
+  tdPathViz();
+  // 카메라: 성·출발점·길이 한눈에
+  let x0 = S.cpos.x, x1 = x0, z0 = S.cpos.z, z1 = z0;
+  for (const key of S.pathCells.keys()) { const x = Math.round(key / 8192), z = key - x * 8192; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  const s = Math.max(26, Math.max(x1 - x0, z1 - z0) * 1.1) * Math.pow(Math.max(1, 0.95 / camera.aspect), 0.85);   // 세로 화면은 더 멀리서
+  let ax = 0, az = 0; for (const n of S.spawns) { ax += n.x + 0.5 - S.cpos.x; az += n.z + 0.5 - S.cpos.z; } const al = Math.hypot(ax, az) || 1; ax /= al; az /= al;   // 출발점 쪽에서 성을 바라봄(성이 화면 위)
+  controls.target.set((x0 + x1) / 2 + ax * s * 0.1, S.cpos.y, (z0 + z1) / 2 + az * s * 0.1); camera.position.set(controls.target.x + ax * s * 0.6 + az * s * 0.08, S.cpos.y + s * 0.95, controls.target.z + az * s * 0.6 - ax * s * 0.08); controls.update();
+  $('tdHud').hidden = false; $('tdBar').hidden = false; $('tdTop').hidden = false; $('tdExit').hidden = false; document.body.classList.add('tdef');
+  document.body.classList.toggle('tdtouch', matchMedia('(pointer: coarse)').matches);
+  ghost.visible = false; setHovered(null); updatePad(); tdBarSync();
+  tdBig('수비대를 놓고<br>▶ 웨이브 시작!', 3);
+  const msg = (S.flagCastle ? '🔵 파란 깃발이 성' : '👑 보물 상자가 성') + ' · ' + (S.flagSpawn ? '🔴 빨간 깃발에서' : '🔴 빨간 고리에서') + ' 적이 나와요';
+  toast('🏰 ' + msg);
+}
+function tdStartWave() {
+  const S = TD; if (!S.on || S.phase !== 'build' || S.done) return;
+  if (S.brick) tdBrick(false);
+  if (S.navGen !== PLAY.gen) { const why = tdPrepare(false); S.blocked = why; if (!why) tdPathViz(); }
+  if (S.blocked) { toast('⚠ ' + S.blocked); tdBarSync(); return; }
+  S.wave++; S.phase = 'wave'; S.wt = 0; S.queue = []; S.dots.material = tdDotMat;
+  let t = 0, si = 0;
+  for (const [k, n, gap] of TDC.WAVE[Math.min(S.wave, TDC.WAVE.length) - 1]) { for (let i = 0; i < n; i++) { S.queue.push({k, at: t, si: si++}); t += gap; } t += 0.6; }
+  S.queue.sort((a, b) => a.at - b.at); S.total = S.queue.length;
+  tdBig('🌊 웨이브 ' + S.wave + (S.wave === TDC.WAVES ? ' (마지막!)' : ''), 1.6); chime([392, 523, 659], 0.1, 'square', 0.04);
+  tdSelect(null); tdBarSync();
+}
+function tdWaveDone() {
+  const S = TD, bonus = Math.round((20 + 6 * S.wave) * S.diff.pay);
+  S.gold += bonus; S.phase = 'build';
+  const bk = 'td_' + S.opts.diff; if ((badgeData.best[bk] || 0) < S.wave) { badgeData.best[bk] = S.wave; saveBadges(); }
+  if (S.wave >= TDC.WAVES) { tdEnd(true); return; }
+  tdBig('웨이브 ' + S.wave + ' 막았어요!<br><small style="font-size:.5em">보너스 💰+' + bonus + '</small>', 2.4); chime([523, 659, 784, 1047], 0.1, 'triangle', 0.05);
+  if (S.navGen !== PLAY.gen) { S.blocked = tdPrepare(false); if (!S.blocked) tdPathViz(); }
+  tdBarSync();
+}
+function tdEnd(win) {
+  const S = TD; if (S.done) return;
+  S.done = true; S.win = win; S.phase = 'done';
+  if (S.hero) tdHeroOff(); if (S.brick) tdBrick(false);
+  if (win) { earn('tdwin'); if (!S.lost) earn('tdperfect'); chime([523, 659, 784, 1047, 1319], 0.12, 'square', 0.05); fireworksShow(10); tdBig('🏆 성을 지켜 냈어요!'); }
+  else { tone(220, 0.7, 'triangle', 0.06, 100); tdBig('😵 성을 빼앗겼어요…'); }
+  tdBarSync();
+  setTimeout(() => { if (TD === S && S.on) tdResult(); }, 2600);
+}
+function tdResult() {
+  const S = TD, p = $('tdPanel');
+  p.innerHTML = `<h3>${S.win ? '🏆 성을 지켜 냈어요!' : '😵 성을 빼앗겼어요'}</h3><p class="sub">${S.diff.name} · ${S.win ? '모든 웨이브를 막았어요' : '웨이브 ' + S.wave + '에서 멈췄어요'}</p>
+<table><tr><td>막아 낸 웨이브</td><td>${S.win ? S.wave : S.wave - 1} / ${TDC.WAVES}</td></tr><tr><td>물리친 적</td><td>${S.kills}</td></tr><tr><td>남은 목숨</td><td>❤ ${S.lives}</td></tr><tr><td>수비대</td><td>${S.towers.length}</td></tr>${S.heroKills ? `<tr><td>🗡 내 기사가 물리친 적</td><td>${S.heroKills}</td></tr>` : ''}</table>
+<div class="row"><button class="ghost" type="button" id="tdQuit">끝내기</button><button type="button" id="tdAgain">한 판 더</button></div>`;
+  p.hidden = false; $('tdBig').textContent = '';
+  $('tdQuit').onclick = () => tdStop(); $('tdAgain').onclick = () => { const o = S.opts; tdStop(true); tdBegin(o); };
+}
+function tdStop(quiet) {
+  const S = TD; if (!S.on) { if ($('tdHud')) { $('tdHud').hidden = true; $('tdPanel').hidden = true; } document.body.classList.remove('tdef', 'tdbrick', 'tdhero', 'tdtouch'); return; }
+  if (S.hero) tdHeroOff(); if (S.camAdded) scene.remove(camera);
+  clearTimeout(S.bigT); scene.remove(S.root);
+  TD = {on: false};
+  document.body.classList.remove('tdef', 'tdbrick', 'tdhero', 'tdtouch'); dom.style.cursor = '';
+  if ($('tdHud')) { $('tdHud').hidden = true; $('tdPanel').hidden = true; $('tdInfo').hidden = true; $('tdBig').textContent = ''; }
+  controls.enabled = true; updatePad();
+}
+function tdStep(dt) {
+  const S = TD; if (!S.on) return;
+  if (S.hero && !fp) tdHeroOff();
+  if (!S.brick && !fp) { if (ghost.visible) ghost.visible = false; if (hovered) setHovered(null); }
+  const t0 = S.t;
+  const sdt = S.pause || S.done ? 0 : dt * S.fast;
+  S.t += sdt;
+  // 웨이브 사이에 블럭이 바뀌면 길을 다시
+  if (S.phase === 'build' && S.navGen !== PLAY.gen) { const why = tdPrepare(false); if (why !== S.blocked || !why) { S.blocked = why; if (!why) tdPathViz(); tdBarSync(); } }
+  if (S.phase === 'wave' && !S.done) {
+    S.wt += sdt;
+    while (S.queue.length && S.queue[0].at <= S.wt) { const q = S.queue.shift(); tdSpawn(q.k, q.si); }
+  }
+  // 적
+  for (const e of S.foes) if (!e.dead) { if (sdt) tdMoveFoe(e, sdt); if (!e.dead) tdPose(e); }
+  for (let i = S.foes.length - 1; i >= 0; i--) if (S.foes[i].dead) S.foes.splice(i, 1);
+  // 수비대
+  if (sdt && !S.done) for (const tw of S.towers) {
+    tw.cd -= sdt; if (tw.kick > 0) { tw.kick -= sdt; tw.m.userData.body.position.set(-Math.sin(tw.th) * tw.kick, 0.22, -Math.cos(tw.th) * tw.kick); }
+    if (tw.cd > 0) continue;
+    const st = tdStat(tw), e = tdTarget(tw, st);
+    if (e) { tdFire(tw, e, st); tw.cd = st.rate; } else tw.cd = 0.15;
+  }
+  if (sdt) tdShotStep(sdt);
+  for (let i = S.chips.length - 1; i >= 0; i--) {
+    const c = S.chips[i]; c.t += dt; c.v.y -= 22 * dt; c.m.position.addScaledVector(c.v, dt); c.m.rotation.x += c.w.x * dt; c.m.rotation.y += c.w.y * dt;
+    const g = groundBelow(c.m.position.x, c.m.position.z, c.m.position.y + 0.3); if (c.m.position.y < g + 0.15) { c.m.position.y = g + 0.15; c.v.y *= -0.35; c.v.x *= 0.6; c.v.z *= 0.6; }
+    if (c.t > 0.9) c.m.scale.setScalar(Math.max(0.01, 1 - (c.t - 0.9) / 0.5));
+    if (c.t > 1.4) { S.root.remove(c.m); S.chips.splice(i, 1); }
+  }
+  // 웨이브 끝
+  if (S.phase === 'wave' && !S.done && !S.queue.length && !S.foes.length && !S.shots.length) tdWaveDone();
+  // 1인칭 활
+  if (S.hero) { S.heroCd -= dt; if (S.bow) { const k = Math.max(0, S.heroCd / TDC.HERO.rate); S.bow.userData.arrow.visible = k < 0.4; S.bow.position.z = -0.62 + k * 0.06; } }
+  // 모양
+  const cm = S.castleM; cm.userData.crown.rotation.y += dt * 1.2; cm.userData.crown.position.y = 2.6 + Math.sin(S.t * 2) * 0.12; cm.userData.flag.rotation.y = Math.sin(performance.now() / 400) * 0.25;
+  if (S.castleHit > 0) { S.castleHit -= dt; cm.position.x = S.cpos.x + Math.sin(S.castleHit * 60) * 0.12; } else cm.position.x = S.cpos.x;
+  for (const g of S.gates) g.rotation.y += dt * (S.phase === 'wave' ? 2.4 : 0.6);
+  tdDotMat.opacity = S.phase === 'build' ? 0.45 + Math.sin(performance.now() / 260) * 0.2 : 0.22;
+  // 화면
+  $('tdLives').textContent = '❤ ' + S.lives; $('tdLives').classList.toggle('hurt', S.hurtT > 0);
+  $('tdGold').textContent = '💰 ' + S.gold; $('tdGold').classList.toggle('pop', S.coinT > 0);
+  $('tdWave').textContent = '🌊 ' + S.wave + '/' + TDC.WAVES;
+  if (S.hurtT > 0) S.hurtT -= dt; if (S.coinT > 0) S.coinT -= dt;
+  $('tdHurt').style.opacity = Math.max(0, (S.hurtT || 0) * 1.4);
+  const pr = $('tdProg'); if (pr) { const left = S.queue.length + S.foes.length; pr.textContent = '남은 적 ' + left + ' / ' + S.total; }
+  if (Math.floor(S.t * 4) !== Math.floor(t0 * 4) || !sdt) {   // 코인이 바뀌면 버튼 색
+    const poor = TDC.KEYS.map(k => S.gold < TDC.TOWER[k].cost).join();
+    if (poor !== S.poorK) { S.poorK = poor; $('tdTw').querySelectorAll('button').forEach(b => b.classList.toggle('poor', S.gold < TDC.TOWER[b.dataset.k].cost)); }
+    if (S.selTw && $('tdUp')) $('tdUp').classList.toggle('poor', S.gold < tdUpCost(S.selTw));
+  }
+}
+// 휴대폰 뒤로 가기: 1인칭 → 길 바꾸기 → 고른 수비대 → 시작 창 → 게임 끝내기 순서로 한 단계씩
+{ const prev = window.__backStep; window.__backStep = () => { const P = $('tdPanel'); if (TD.on) { if (TD.hero) tdHeroOff(); else if (TD.brick) tdBrick(false); else if (TD.selTw) tdSelect(null); else tdStop(); return true; } if (P && !P.hidden) { tdStop(); return true; } return prev ? prev() : false; }; }
+window.__brickTD = () => ({TD, TDC, tdPrepare, tdStartWave, tdPlace, tdSpot, tdCheck, tdStep, tdOpen, tdBegin, tdStop, tdHero, tdHeroShoot, tdUpgrade, tdSell, tdBrick, tdTap});
+
 // ---- 놀이 상자 창
 function openPlay() { renderBadges(); syncPlayBtns(); $('playSheet').hidden = false; }
 function closePlay() { $('playSheet').hidden = true; }
@@ -8995,6 +9716,7 @@ $('playSheet').querySelectorAll('[data-act]').forEach(b => b.addEventListener('c
   else if (a === 'race') { if (game && game.kind === a) stopGame(); else startRace(); }
   else if (a === 'gp') { raceStart(); return; }
   else if (a === 'surv') { survOpen(); return; }
+  else if (a === 'td') { tdOpen(); return; }
   else if (a === 'fireworks') { closePlay(); fireworksShow(); toast('🎆 불꽃놀이! · 밤에 보면 더 예뻐요'); }
   else if (a === 'quake') quake();
   else if (a === 'cannon') { const on = !PLAY.cannon; stopGame(true); PLAY.cannon = on; dom.style.cursor = on ? 'crosshair' : ''; if (on) { closePlay(); toast('💣 화면을 누르는 곳으로 대포알을 쏴요 · 끄려면 위의 [그만]'); } }
@@ -9025,6 +9747,7 @@ function frame(now) {
   else if (SURV.on && SURV.spec) {}
   else if (fp) { fpStep(dt); if (fpBuild && lastPointer && !fpLook && !held && (++fpHoverTick % 6 === 0)) updateHover(...lastPointer); } else controls.update();
   if (SURV.on) survStep(dt);
+  if (TD.on) tdStep(dt);
   playFrame(dt, now);
   rebuildBatches();
   if (bp) { const o = 0.32 + 0.16 * Math.sin(now / 260); for (const k in bpMats) bpMats[k].opacity = o; }
