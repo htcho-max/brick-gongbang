@@ -738,9 +738,10 @@ TYPES.forEach(t => { if (t.kind === 'brick' || t.kind === 'tile') tByKey[t.kind 
 
 const COLORS = [
   ['빨강','#c91a09'],['파랑','#0055bf'],['노랑','#f2cd37'],['초록','#237841'],['흰색','#f4f4f4'],['검정','#1b2a34'],['주황','#fe8a18'],['연두','#a5ca18'],
-  ['하늘','#36aebf'],['베이지','#e4cd9e'],['분홍','#fc97ac'],['갈색','#583927'],['회색','#a0a5a9'],['진회색','#6c6e68'],['보라','#81007b'],['투명','#c9e7f5'],
+  ['하늘','#36aebf'],['베이지','#e4cd9e'],['분홍','#fc97ac'],['갈색','#583927'],['회색','#a0a5a9'],['진회색','#6c6e68'],['보라','#81007b'],['투명','#c9e7f5'],['금색','#e2b33c'],['청동','#b97a3e'],
 ];
 const TRANS = 15; // 투명 색 인덱스
+const GOLD = 16, BRONZE = 17, METAL = new Set([GOLD, BRONZE]);   // 금속 빛(v57)
 let restoring = false;   // 압축된 자동 저장을 푸는 동안은 덮어쓰지 않음
 const SAVE_KEY = 'brick-gongbang-v3', V2_KEY = 'brick-gongbang-v2', OLD_KEY = 'brick-gongbang-v1';
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1074,6 +1075,7 @@ const HL = {erase: '#ff3b1f', move: '#2a7bff'};
 function makeMat(c, hl) {
   const o = {color: COLORS[c][1], roughness: 0.3, metalness: 0};
   if (c === TRANS) Object.assign(o, {transparent: true, opacity: 0.5, roughness: 0.05});
+  if (METAL.has(c)) Object.assign(o, {metalness: 0.3, roughness: 0.3, emissive: c === GOLD ? '#3d2a06' : '#2a1406'});
   if (hl) Object.assign(o, {emissive: HL[hl], emissiveIntensity: 0.45});
   return new THREE.MeshStandardMaterial(o);
 }
@@ -2304,6 +2306,7 @@ let batchDirty = true;             // true면 모든 구역 다시 묶음
 let shadowDirty = true;
 const sMat = new THREE.MeshStandardMaterial({color: '#ffffff', roughness: 0.3});
 const sTrans = new THREE.MeshStandardMaterial({color: '#ffffff', roughness: 0.05, transparent: true, opacity: 0.5});
+const sMetal = new THREE.MeshStandardMaterial({color: '#ffffff', roughness: 0.3, metalness: 0.3, emissive: '#2e2008'});
 const STUD_TOP = new Set(['brick', 'arch', 'window', 'door', 'tbrick', 'islope']);   // 윗면 전체에 스터드
 const SOLID_BOTTOM = new Set(['brick', 'tile', 'slope', 'islope', 'stairs', 'tbrick', 'ramp', 'ridge', 'curve', 'kicker', 'window']);
 function getChunk(cx, cz) {
@@ -2408,7 +2411,7 @@ function rebuildChunk(ch) {
     if (m.parent || !m.visible || cutHidden(b)) continue;
     const t = TYPES[b.t];
     if (t.multi) { add(full, m.geometry, m.material, false, b); add(low, m.geometry, m.material, false, b); continue; }
-    const mt = b.c === TRANS ? sTrans : sMat;
+    const mt = b.c === TRANS ? sTrans : METAL.has(b.c) ? sMetal : sMat;
     add(full, topCovered(b) ? partGeo(t, true) : m.geometry, mt, true, b);
     add(low, partGeo(t, true), mt, true, b);
   }
@@ -5829,6 +5832,148 @@ const MODELS = [
     for (let x = 20; x <= 164; x += 16) if (Math.abs(x - EX) > 6) A('battle:가로등', x, 1, 1, 0, 5);
     for (let z = 20; z <= 176; z += 12) { A('nature:소나무', 2, 1, z, 0, (z / 12) % 4 ? 3 : 10); A('nature:소나무', 178, 1, z, 0, (z / 12) % 3 ? 3 : 6); }
     for (const x of [6, 40, 140, 170]) A('nature:소나무', x, 1, 7, 0, 3);
+  }},
+  {id: 'ftemple', fig: true, name: '솔로몬 성전', lv: '도전', board: 384, desc: '열왕기상 6~7장·역대하 3~4장의 치수로 지은 1:1(피규어 크기) 솔로몬 성전. 1규빗 ≈ 1.5칸(약 50cm). 동쪽 문으로 안뜰(100×200규빗)에 들어서면 번제단(20×20×10규빗, 남쪽 비탈길), 놋바다와 소 열두 마리, 받침 수레 열 개, 야긴·보아스 기둥(18규빗 + 머리 5규빗)을 지나 현관(20×10) → 성소(40×20×30, 금 등잔대 10·떡상 10·분향단) → 휘장 너머 지성소(20×20×20, 그룹 둘·언약궤)까지 걸어 들어가 보세요. 남쪽 문으로 3층 골방에도 올라갈 수 있어요. 성경에 없는 부분(벽 두께·안뜰 크기·골방 계단 모양 등)은 흔한 복원안을 따랐어요.', build(A) {
+    const GW = 154, GD = 304, NL = 36, STONE = 9, PAVE = 12, CEDAR = 11;
+    const G = Array.from({length: NL}, () => new Int8Array(GW * GD));
+    const box = (x0, x1, z0, z1, l0, l1, c) => { for (let l = l0; l <= l1; l++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) G[l][z * GW + x] = c + 1; };
+    const cut = (x0, x1, z0, z1, l0, l1) => box(x0, x1, z0, z1, l0, l1, -1);
+    const at = (x, z, l) => (x < 0 || z < 0 || x >= GW || z >= GD || l < 0 || l >= NL) ? 0 : G[l][z * GW + x];
+    const em = (x0, z0, W, D, f, y, kind, c) => { const m = new Uint8Array(W * D); let any = false; for (let j = 0; j < D; j++) for (let i = 0; i < W; i++) if (f(x0 + i, z0 + j)) { m[j * W + i] = 1; any = true; } if (!any) return; for (const [i, j, sx, sz] of greedyTile(m, W, D, kind)) { const o = pieceAt(kind, x0 + i, z0 + j, sx, sz, y, c); A(TYPES[o.t].key, o.x, o.y, o.z, o.r, o.c); } };
+    const disk = (cx, cz, r) => (x, z) => (x + 0.5 - cx) ** 2 + (z + 0.5 - cz) ** 2 <= r * r;
+    // ── 안뜰 담: 다듬은 돌 3단 + 백향목 1단 (왕상 6:36), 동쪽 문
+    for (let l = 0; l < 4; l++) {
+      const c = l < 3 ? STONE : CEDAR;
+      box(0, 1, 0, GD - 1, l, l, c); box(GW - 2, GW - 1, 0, GD - 1, l, l, c); box(2, GW - 3, 0, 1, l, l, c); box(2, GW - 3, GD - 2, GD - 1, l, l, c);
+    }
+    cut(70, 83, 0, 1, 0, 3);
+    // ── 성전 본채 (동쪽 = -z가 앞). 안 너비 20규빗 = x62..91, 높이 30규빗 = 34단(102플레이트)
+    const tW = l => l <= 6 ? 4 : l <= 13 ? 3 : 2;           // 골방 층마다 벽이 한 규빗씩 물러남 (왕상 6:6)
+    for (let l = 0; l < 34; l++) {
+      const t = tW(l);
+      box(62 - t, 61, 187, 282 + t, l, l, STONE); box(92, 91 + t, 187, 282 + t, l, l, STONE);   // 남·북 벽
+      box(62 - t, 91 + t, 283, 282 + t, l, l, STONE);                                            // 서쪽 벽
+      box(58, 61, 168, 186, l, l, STONE); box(92, 95, 168, 186, l, l, STONE);                    // 현관 옆벽
+      box(58, 95, 168, 171, l, l, STONE);                                                       // 현관 앞벽
+      box(62, 91, 187, 190, l, l, STONE);                                                       // 현관 | 성소 벽
+    }
+    box(62, 91, 251, 252, 0, 22, STONE);                     // 성소 | 지성소 칸막이 (백향목, 왕상 6:16)
+    box(62, 91, 253, 282, 23, 23, STONE);                    // 지성소 천장 (높이 20규빗 ≈ 23단)
+    box(58, 95, 168, 286, 34, 34, CEDAR);                    // 백향목 지붕 (왕상 6:9)
+    cut(69, 84, 168, 171, 0, 19);                            // 현관 입구
+    cut(72, 81, 187, 190, 0, 9);                             // 성소 문 (잣나무 두 짝 문, 왕상 6:34)
+    cut(74, 79, 251, 252, 0, 6);                             // 지성소 문 (감람나무 문, 왕상 6:31)
+    for (let z = 196; z <= 246; z += 10) { cut(60, 61, z, z, 22, 30); cut(92, 93, z, z, 22, 30); }   // 좁은 창 (왕상 6:4)
+    // ── 삼면 골방 3층 (각 층 5규빗, 너비 5·6·7규빗)
+    for (let l = 0; l <= 20; l++) { box(48, 49, 185, 296, l, l, STONE); box(104, 105, 185, 296, l, l, STONE); box(50, 103, 295, 296, l, l, STONE); box(50, 57, 185, 186, l, l, STONE); box(96, 103, 185, 186, l, l, STONE); }
+    box(50, 57, 187, 294, 6, 6, STONE); box(96, 103, 187, 294, 6, 6, STONE); box(58, 95, 287, 294, 6, 6, STONE);
+    box(50, 58, 187, 294, 13, 13, STONE); box(95, 103, 187, 294, 13, 13, STONE); box(59, 94, 286, 294, 13, 13, STONE);
+    box(48, 59, 185, 296, 20, 20, CEDAR); box(94, 105, 185, 296, 20, 20, CEDAR); box(60, 93, 285, 296, 20, 20, CEDAR);
+    for (const st of [[0, 5], [7, 12], [14, 19]]) {
+      for (const z of [199, 214, 229, 244, 259, 274]) { box(50, 59, z, z, st[0], st[1], STONE); box(94, 103, z, z, st[0], st[1], STONE); cut(51, 53, z, z, st[0], st[0] + 4); cut(96, 98, z, z, st[0], st[0] + 4); }
+      for (const x of [66, 76, 86]) { box(x, x, 286, 294, st[0], st[1], STONE); cut(x, x, 290, 292, st[0], st[0] + 4); }
+      cut(51, 53, 285, 286, st[0], st[0] + 4); cut(96, 98, 285, 286, st[0], st[0] + 4);   // 남·북 골방 → 서쪽 골방
+    }
+    cut(104, 105, 191, 194, 0, 4);                           // 오른쪽(남쪽) 골방 문 (왕상 6:8)
+    // 계단: 1층 → 2층 (z201~209), 2층 → 3층 (z216~224), 바닥에 계단 구멍
+    box(99, 102, 204, 206, 0, 2, STONE); cut(99, 102, 200, 209, 6, 6);
+    box(99, 102, 219, 221, 7, 9, STONE); cut(99, 102, 215, 224, 13, 13);
+    // ── 금 입히기: 현관·성소·지성소 안쪽 면 (왕상 6:20~22, 30)
+    const inside = (x, z, l) => x >= 62 && x <= 91 && ((z >= 172 && z <= 186) || (z >= 191 && z <= 250) || (z >= 253 && z <= 282 && l <= 22));
+    for (let l = 0; l < 34; l++) for (let z = 168; z <= 286; z++) for (let x = 58; x <= 95; x++) {
+      const v = at(x, z, l); if (!v) continue;
+      if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => inside(x + dx, z + dz, l) && !at(x + dx, z + dz, l))) G[l][z * GW + x] = GOLD + 1;
+    }
+    for (let z = 191; z <= 250; z++) for (const x of [61, 92]) for (const l of [2, 12, 24]) if (at(x, z, l) === GOLD + 1 && z % 2) G[l][z * GW + x] = 3;   // 박·핀 꽃 새김 띠 (노랑)
+    for (let z = 194; z <= 248; z += 6) for (const x of [61, 92]) for (let l = 4; l <= 10; l++) if (at(x, z, l) === GOLD + 1 && (l === 10 || l === 9)) G[l][z * GW + x] = 4;   // 종려나무 잎 (초록)
+    box(62, 91, 253, 282, 23, 23, GOLD);
+    // 열린 문짝 (금 입힌 잣나무·감람나무)
+    box(67, 71, 191, 191, 0, 8, GOLD); box(82, 86, 191, 191, 0, 8, GOLD); box(71, 73, 253, 253, 0, 6, GOLD); box(80, 82, 253, 253, 0, 6, GOLD);
+    // 휘장 (청·자·홍색 실과 고운 베, 대하 3:14) — 양옆으로 걷어 둠
+    for (let l = 0; l <= 6; l++) { const c = [1, 14, 0, 4][l % 4]; box(72, 73, 250, 250, l, l, c); box(80, 81, 250, 250, l, l, c); }
+    // 지성소: 감람나무 그룹 둘 (높이 10규빗, 날개 끝에서 끝 10규빗 — 둘이 벽에서 벽까지, 왕상 6:23~27)
+    for (const cx of [69, 84]) {
+      box(cx - 1, cx - 1, 271, 271, 0, 1, GOLD); box(cx + 1, cx + 1, 271, 271, 0, 1, GOLD);
+      box(cx - 1, cx + 1, 270, 272, 2, 7, GOLD); box(cx - 1, cx + 1, 270, 271, 8, 9, GOLD); box(cx, cx, 269, 269, 8, 8, GOLD);
+      box(cx < 76 ? 62 : 77, cx < 76 ? 76 : 91, 272, 273, 7, 7, GOLD); box(cx < 76 ? 63 : 77, cx < 76 ? 76 : 90, 272, 272, 8, 8, GOLD);
+    }
+    box(75, 78, 270, 271, 0, 1, GOLD);                       // 언약궤 (2.5×1.5×1.5규빗) — 그룹 날개 아래
+    // ── 야긴(오른쪽 = 남쪽)·보아스 기둥: 높이 18규빗(20단) + 머리 5규빗(6단), 둘레 12규빗 (왕상 7:15~22)
+    for (const [cx, cz] of [[87, 162], [67, 162]]) {
+      for (let l = 0; l < 20; l++) for (let z = cz - 4; z < cz + 4; z++) for (let x = cx - 4; x < cx + 4; x++) if (disk(cx, cz, 3.1)(x, z)) G[l][z * GW + x] = BRONZE + 1;
+      for (let l = 20; l < 26; l++) for (let z = cz - 5; z < cz + 5; z++) for (let x = cx - 5; x < cx + 5; x++) {
+        const r = l < 24 ? 4.1 : 3.6; if (!disk(cx, cz, r)(x, z)) continue;
+        const rim = !disk(cx, cz, r - 1.1)(x, z);
+        let c = BRONZE;
+        if (rim && l >= 20 && l <= 23) c = (l === 21 || l === 23) ? ((x + z) % 2 ? 0 : BRONZE) : ((x + z + l) % 2 ? 13 : BRONZE);   // 그물·석류 두 줄
+        if (l >= 24 && rim) c = (x + z) % 2 ? 2 : 4;                                                                               // 백합화
+        G[l][z * GW + x] = c + 1;
+      }
+    }
+    // ── 놋 번제단 20×20×10규빗 (대하 4:1) + 네 뿔
+    box(62, 91, 110, 139, 0, 11, BRONZE); cut(64, 89, 112, 137, 0, 10); box(64, 89, 112, 137, 11, 11, 13);
+    for (const [x, z] of [[62, 110], [90, 110], [62, 138], [90, 138]]) box(x, x + 1, z, z + 1, 12, 12, BRONZE);
+    // ── 놋바다: 지름 10규빗·높이 5규빗, 소 열두 마리 위 (왕상 7:23~26) — 성전 오른쪽 동남쪽
+    const SX = 119, SZ = 157;
+    // ── 받침 수레 열 (4×4×3규빗, 대야 4규빗, 왕상 7:27~39): 남쪽 다섯·북쪽 다섯
+    const stands = [];
+    for (const z of [192, 210, 228, 246, 264]) for (const x0 of [110, 38]) {
+      stands.push([x0, z]);
+      for (const [dx, dz] of [[0, 0], [5, 0], [0, 5], [5, 5]]) box(x0 + dx, x0 + dx, z + dz, z + dz, 0, 0, BRONZE);
+      box(x0, x0 + 5, z, z + 5, 1, 2, BRONZE);
+      for (let i = 0; i < 6; i++) { if (i % 2) { G[1][z * GW + x0 + i] = 2 + 1; G[1][(z + 5) * GW + x0 + i] = 2 + 1; } }   // 사자·소·그룹 무늬 판
+      for (let z2 = z; z2 < z + 6; z2++) for (let x = x0; x < x0 + 6; x++) if (disk(x0 + 3, z + 3, 3)(x, z2)) G[3][z2 * GW + x] = (disk(x0 + 3, z + 3, 2)(x, z2) ? 8 : BRONZE) + 1;
+    }
+    // ── 블럭으로 내보내기 (단마다 색별로 큰 조각부터)
+    for (let l = 0; l < NL; l++) {
+      const cs = new Set(); for (const v of G[l]) if (v > 0) cs.add(v - 1);
+      for (const c of cs) em(0, 0, GW, GD, (x, z) => G[l][z * GW + x] === c + 1, 1 + 3 * l, 'brick', c);
+    }
+    // ── 바닥: 안뜰 돌바닥 (판 y0) — 번제단 비탈길 자리만 빼고
+    em(2, 2, GW - 4, GD - 4, (x, z) => !(x >= 92 && x <= 127 && z >= 120 && z <= 129), 0, 'plate', PAVE);
+    em(0, 0, GW, GD, (x, z) => x >= 70 && x <= 83 && z <= 1, 0, 'plate', PAVE);
+    // 성전 안 금 입힌 잣나무 바닥 (왕상 6:15, 30) — 타일 y1
+    em(62, 172, 30, 111, (x, z) => (x >= 62 && x <= 91) && ((z >= 172 && z <= 186) || (z >= 191 && z <= 250) || (z >= 253 && z <= 282) || (z >= 187 && z <= 190 && x >= 72 && x <= 81) || (z >= 251 && z <= 252 && x >= 74 && x <= 79)) && !at(x, z, 0), 1, 'tile', GOLD);
+    // 번제단 비탈길 (계단을 두지 말라, 출 20:26) — 남쪽에서 단 꼭대기(37)까지
+    groundFrom(A, 92, 120, 36, 10, (x, z) => Math.max(1, 37 - (x - 92)), () => STONE, STONE);
+    // ── 계단 (1→2층, 2→3층)
+    A('slope:계단 4×3', 99, 1, 201, 0, STONE); A('slope:계단 4×3', 99, 10, 207, 0, STONE);
+    A('slope:계단 4×3', 99, 22, 216, 0, STONE); A('slope:계단 4×3', 99, 31, 222, 0, STONE);
+    // ── 놋바다와 소 열두 마리 (셋씩 동서남북을 바라봄)
+    for (const x of [SX - 4, SX - 1, SX + 2]) { A('animal:소', x, 1, SZ - 8, 2, BRONZE); A('animal:소', x, 1, SZ + 4, 0, BRONZE); }
+    for (const z of [SZ - 4, SZ - 1, SZ + 2]) { A('animal:소', SX + 4, 1, z, 3, BRONZE); A('animal:소', SX - 8, 1, z, 1, BRONZE); }
+    em(SX - 8, SZ - 8, 16, 16, disk(SX, SZ, 7.6), 10, 'plate', BRONZE);
+    for (let k = 0; k < 5; k++) {
+      const R = 7.4 + k * 0.1;
+      em(SX - 8, SZ - 8, 16, 16, (x, z) => disk(SX, SZ, R)(x, z) && !disk(SX, SZ, R - 1.05)(x, z), 11 + 3 * k, 'brick', k === 4 ? 2 : BRONZE);
+      em(SX - 8, SZ - 8, 16, 16, disk(SX, SZ, R - 1.05), 11 + 3 * k, 'brick', k === 4 ? 8 : 1);
+    }
+    // ── 성소: 금 등잔대 열 (오른쪽 다섯·왼쪽 다섯, 왕상 7:49), 떡상 열 (대하 4:8), 분향단
+    for (const x of [63, 89]) for (let i = 0; i < 5; i++) {
+      const z = 220 + i * 6;
+      A(PK(2, 2), x, 2, z, 0, GOLD); A('round:기둥 1×1', x, 3, z, 0, GOLD); A(PK(1, 3), x, 12, z - 1, 0, GOLD);
+      for (let k = 0; k < 3; k++) A('round:원판 1×1', x, 13, z - 1 + k, 0, 6);
+    }
+    for (const x of [62, 88]) for (let i = 0; i < 5; i++) { const z = 195 + i * 4; A('furniture:식탁', x, 2, z, 0, GOLD); A('food:식빵', x + 1, 6, z, 0, 9); A('food:식빵', x + 2, 6, z, 0, 9); }
+    A(BK(2, 2), 76, 2, 245, 0, GOLD); A(BK(2, 2), 76, 5, 245, 0, GOLD); A(PK(2, 2), 76, 8, 245, 0, GOLD);
+    for (const [x, z] of [[76, 245], [77, 246]]) A('round:원판 1×1', x, 9, z, 0, GOLD);
+    // 언약궤 위 시은좌의 작은 그룹 둘, 채
+    A(PK(2, 4), 75, 7, 270, 1, GOLD); A('round:원형 1×1', 75, 8, 270, 0, GOLD); A('round:원형 1×1', 78, 8, 270, 0, GOLD);
+    A('tile:1×8', 74, 2, 266, 0, GOLD); A('tile:1×8', 79, 2, 266, 0, GOLD);
+    // 번제단 위 불 (꺼지지 않는 불, 레 6:13)
+    for (const [x, z] of [[70, 118], [80, 122], [72, 128], [82, 131], [76, 124]]) A('battle:모닥불', x, 37, z, 0, 6);
+    // ── 사람들: 흰 세마포 제사장, 노래하는 레위인, 예배하는 사람들, 소, 비둘기
+    const P = (x, y, z, r, c, pose) => A('figure:시민', x, y, z, r, c, pose);
+    P(70, 37, 115, 0, 4, {l: 150, r: 150}); P(84, 37, 128, 2, 4, {l: 60, r: 120, ri: 'torch'});
+    P(96, 33, 124, 1, 4, {l: 40, r: 40}); P(110, 19, 125, 1, 4, {legs: 'walk', l: 30, r: 160});
+    P(108, 1, 152, 3, 4, {l: 90, r: 20}); P(124, 1, 168, 2, 4, {l: 20, r: 90});
+    P(66, 2, 232, 3, 4, {l: 160, r: 30}); P(86, 2, 238, 1, 4, {l: 20, r: 160}); P(66, 2, 205, 3, 4, {l: 90, r: 90}); P(76, 2, 242, 0, 4, {l: 120, r: 120});
+    P(76, 2, 178, 2, 1, {l: 20, r: 20});                     // 대제사장 (청색 겉옷)
+    for (let row = 0; row < 2; row++) for (let i = 0; i < 8; i++) P(62 + i * 4, 1, 92 - row * 4, 0, 4, {l: row ? 160 : 120, r: row ? 160 : 120});   // 레위 찬양대
+    const folk = [0, 2, 6, 10, 11, 14, 8, 3];
+    for (let i = 0; i < 16; i++) P(40 + (i % 8) * 9, 1, 30 + Math.floor(i / 8) * 14 + (i % 3) * 3, 0, folk[i % folk.length], {l: (i % 3) * 60, r: (i % 4) * 45, legs: i % 5 ? 'stand' : 'walk'});
+    for (const [x, z] of [[100, 100], [110, 96], [104, 88]]) A('animal:소', x, 1, z, 1, 11);
+    for (const [x, z] of [[0, 40], [0, 120], [152, 80], [152, 220], [40, 302], [110, 0]]) A('animal:새', x, 13, z, 0, 4);
   }},
   {id: 'fsurv', fig: true, name: '서바이벌 게임장', lv: '보통', board: 128, desc: '112×112 페인트볼 서바이벌 경기장. 남쪽 🔵 파랑 진지와 북쪽 🔴 빨강 진지(깃발·벙커·모래주머니)가 마주 보고, 가운데엔 계단으로 오르는 전망대, 양옆엔 컨테이너·나무 상자 더미·폐허 벽·타이어 더미·바리케이드가 엄폐물로 놓여 있어요. 놀이 상자의 「🔫 서바이벌」을 누르면 파랑 진지에서 1인칭으로 시작해 AI 팀과 페인트볼 팀전을 해요.', build(A) {
     const G = 112;
