@@ -7471,6 +7471,7 @@ const MISSIONS = [
   ['surv', '🎨', '페인트볼 용사', '서바이벌 게임에서 이기기'],
   ['survace', '🎯', '명사수', '서바이벌 한 판에 혼자 4명 아웃시키기'],
   ['tdwin', '🏰', '성 지킴이', '성 지키기에서 10웨이브 모두 막아 내기'],
+  ['tdendless', '🌋', '끝없는 수비', '성 지키기에서 30웨이브까지 막아 내기'],
   ['tdperfect', '👑', '철벽 수비', '성 지키기에서 목숨을 하나도 잃지 않고 이기기'],
   ['tdhero', '🗡', '용감한 기사', '성 지키기 한 판에 1인칭 활로 적 15명 물리치기'],
   ['quake', '💥', '지진 박사', '지진으로 블럭 100개 무너뜨리기', () => [Math.min(100, badgeData.n.quake || 0), 100]],
@@ -9313,7 +9314,7 @@ const tdChipMat = c => tdChipMats[c] || (tdChipMats[c] = new THREE.MeshStandardM
 const tdDotGeo = new THREE.CircleGeometry(0.3, 12).rotateX(-Math.PI / 2), tdDotMat = new THREE.MeshBasicMaterial({color: '#ff3b2a', transparent: true, opacity: 0.6, depthWrite: false});
 const tdBarBg = new THREE.MeshBasicMaterial({color: '#111', transparent: true, opacity: 0.6, depthWrite: false}), tdBarFg = ['#4cd964', '#ffcc00', '#ff3b30'].map(c => new THREE.MeshBasicMaterial({color: c, depthWrite: false}));
 const tdBarGeoBg = new THREE.PlaneGeometry(1.5, 0.2), tdBarGeoFg = new THREE.PlaneGeometry(1, 0.13).translate(0.5, 0, 0);
-const tdLvMat = ['#2f7bff', '#dfe6ee', '#ffcf3a'].map(c => new THREE.MeshStandardMaterial({color: c, metalness: 0.35, roughness: 0.35}));
+const tdLvMat = ['#2f7bff', '#dfe6ee', '#ffcf3a', '#a35cff', '#ff4b5c'].map(c => new THREE.MeshStandardMaterial({color: c, metalness: 0.35, roughness: 0.35}));
 const tdBaseGeo = new THREE.CylinderGeometry(1.0, 1.1, 0.22, 20);
 const tdRingGeo = new THREE.RingGeometry(0.96, 1, 64).rotateX(-Math.PI / 2);
 const _td = new THREE.Vector3(), _tq = new THREE.Vector3();
@@ -9451,7 +9452,7 @@ function tdHeroBow() {
 
 // ---- 수비대
 const tdStat = tw => { const d = tw.def, lv = tw.lv; return {dmg: Math.round(d.dmg * Math.pow(1.45, lv - 1)), range: d.range + (lv - 1) * 2 + tw.hb, rate: d.rate * Math.pow(0.87, lv - 1)}; };
-const tdUpCost = tw => tw.lv >= 3 ? 0 : Math.round(tw.def.cost * (tw.lv === 1 ? 0.75 : 1.1));
+const TD_MAXTW = 30, TD_MAXLV = 5, tdUpCost = tw => tw.lv >= TD_MAXLV ? 0 : Math.round(tw.def.cost * [0.75, 1.1, 1.6, 2.2][tw.lv - 1]);   // Lv4 보라·Lv5 빨강은 긴 게임용
 const tdSellVal = tw => tw.wave === TD.wave && TD.phase === 'build' ? tw.spent : Math.round(tw.spent * 0.7);
 function tdTowerMesh(def, lv) {
   const g = new THREE.Group();
@@ -9477,6 +9478,7 @@ function tdCheck(sp, k) {
   for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const s = S.pathCells.get((sp.n.x + dx) * 8192 + sp.n.z + dz); if (s !== undefined && Math.abs(s - sp.s) < 9) return '적이 지나가는 길(빨간 점)에는 놓을 수 없어요'; }
   if (Math.hypot(sp.x - S.cpos.x, sp.z - S.cpos.z) < 3) return '성 바로 옆에는 놓을 수 없어요';
   if (S.towers.some(t => Math.hypot(t.x - sp.x, t.z - sp.z) < (def.part || t.def.part ? 2.4 : 1.8) && Math.abs(t.y - sp.y) < 4)) return '다른 수비대와 너무 가까워요';
+  if (S.towers.length >= TD_MAXTW) return '수비대는 ' + TD_MAXTW + '개까지예요 · 눌러서 강화해 보세요';
   if (S.gold < def.cost) return '💰 코인이 모자라요 (' + def.cost + ' 필요)';
   return '';
 }
@@ -9506,7 +9508,7 @@ function tdSelect(tw) {
   if (!tw) { info.hidden = true; S.ring.visible = false; return; }
   const st = tdStat(tw), up = tdUpCost(tw);
   S.ring.visible = true; S.ring.position.set(tw.x, tw.y + 0.15, tw.z); S.ring.scale.setScalar(st.range); S.ring.material.color.set('#ffffff');
-  info.innerHTML = `<b>${tw.def.icon} ${tw.def.name} <small>Lv ${tw.lv}${tw.lv >= 3 ? ' (최고)' : ''}</small></b><span>공격 ${st.dmg} · 사거리 ${st.range} · 물리친 적 ${tw.kills}</span>
+  info.innerHTML = `<b>${tw.def.icon} ${tw.def.name} <small>Lv ${tw.lv}${tw.lv >= TD_MAXLV ? ' (최고)' : ''}</small></b><span>공격 ${st.dmg} · 사거리 ${st.range} · 물리친 적 ${tw.kills}</span>
 <div class="row">${up ? `<button type="button" id="tdUp" ${S.gold < up ? 'class="poor"' : ''}>⬆ 강화 💰${up}</button>` : ''}<button type="button" id="tdSellB" class="ghost">팔기 +${tdSellVal(tw)}</button><button type="button" id="tdInfoX" class="ghost" aria-label="닫기">✕</button></div>`;
   info.hidden = false;
   if (up) $('tdUp').onclick = () => tdUpgrade(tw);
@@ -9516,7 +9518,7 @@ function tdSelect(tw) {
 // ---- 적
 function tdSpawn(k, si) {
   const S = TD, def = TDC.FOE[k], sp = S.spawns[si % S.spawns.length];
-  const hp = Math.round(def.hp * S.diff.hp * (1 + S.diff.grow * (S.wave - 1)));
+  const hp = Math.round(def.hp * S.diff.hp * (1 + S.diff.grow * (S.wave - 1) + 0.025 * Math.max(0, S.wave - 10) ** 2));   // 10웨이브 뒤로는 조금씩 더 가파르게
   const e = {k, def, hp, max: hp, n: sp, x: sp.x + 0.5, z: sp.z + 0.5, y: sp.s * PH, th: 0, ph: Math.random() * 10, slowT: 0, h: (def.h || 4.6) * (def.scale || 1), fly: !!def.fly};
   if (e.fly) e.y = S.airY - 4;
   const t = TYPES[def.fig ? byName(def.fig, 'figure') : byName(def.animal, 'animal')];
@@ -9804,10 +9806,12 @@ function tdOpen(opts) {
 <ul><li>적은 <b>걸어갈 수 있는 길</b>을 따라 성으로 와요 · 벽·문·다리가 그대로 길이 돼요</li><li>🔵 파란 깃발 = 지킬 성, 🔴 빨간 깃발 = 적이 나오는 곳 (없으면 알아서 정해요)</li>
 <li>웨이브 사이에 수비대를 놓고 눌러서 강화해요 · 성벽 위에 놓으면 더 멀리 쏴요</li><li>🧱 길 바꾸기로 블럭을 쌓아 길을 돌리고, 🗡 1인칭으로 내 기사가 직접 활을 쏠 수도 있어요</li></ul>
 <div><b>맵</b></div><div class="maps" id="tdM">${TD_MAPS.map(([id, label]) => `<button type="button" data-m="${id}" aria-pressed="${o.map === id}">${label}</button>`).join('')}</div>
+<div><b>길이</b></div><div class="seg" id="tdL">${[[10, '10웨이브'], [20, '20'], [30, '30'], [0, '♾ 끝없이']].map(([v, t]) => `<button type="button" data-l="${v}" aria-pressed="${(o.len === undefined ? 0 : o.len) === v}">${t}</button>`).join('')}</div>
 <div><b>난이도</b></div><div class="seg" id="tdD">${Object.keys(TDC.DIFF).map(k => `<button type="button" data-d="${k}" aria-pressed="${o.diff === k}">${TDC.DIFF[k].name}</button>`).join('')}</div>
-<p class="sub">${TDC.DIFF[o.diff].name}: 목숨 ${TDC.DIFF[o.diff].lives} · 시작 코인 ${TDC.DIFF[o.diff].gold} · 웨이브 ${TDC.WAVES}${b ? ' · 최고 기록 ' + (b >= TDC.WAVES ? '🏆 모두 막음' : b + '웨이브') : ''}</p>
+<p class="sub">${TDC.DIFF[o.diff].name}: 목숨 ${TDC.DIFF[o.diff].lives} · 시작 코인 ${TDC.DIFF[o.diff].gold} · ${o.len ? '웨이브 ' + o.len : '끝없이 (질 때까지)'}${b ? ' · 최고 기록 ' + b + '웨이브' : ''}</p>
 <div class="row"><button class="ghost" type="button" id="tdCancel">닫기</button><button type="button" id="tdStart">시작</button></div>`;
     p.querySelectorAll('#tdD button').forEach(bt => bt.onclick = () => { o.diff = bt.dataset.d; draw(); });
+    p.querySelectorAll('#tdL button').forEach(bt => bt.onclick = () => { o.len = +bt.dataset.l; draw(); });
     p.querySelectorAll('#tdM button').forEach(bt => bt.onclick = () => { o.map = bt.dataset.m; const m = MODELS.find(q => q.id === o.map); if (m) o.diff = {'쉬움': 'easy', '어려움': 'hard'}[m.lv] || 'normal'; draw(); });
     $('tdCancel').onclick = () => { p.hidden = true; $('tdHud').hidden = true; document.body.classList.remove('tdef'); };
     $('tdStart').onclick = () => { const m = o.map && o.map !== 'now' && MODELS.find(q => q.id === o.map); if (m) { const had = bricks.length, list = modelBricks(m); replaceScene({board: Math.max(m.board || 0, boardFor(list)), list}); resetCam(); if (had) toast('🏰 ' + m.name + ' 맵을 깔았어요 · 끝난 뒤 되돌리기로 이전 작품으로 돌아가요'); o.map = 'now'; } tdBegin(o); };
@@ -9817,7 +9821,7 @@ function tdOpen(opts) {
 function tdBegin(o) {
   tdUI(); $('tdPanel').hidden = true;
   if (fp) exitFP(); if (spinning) toggleSpin(false);
-  TD = {on: true, opts: o, diff: TDC.DIFF[o.diff] || TDC.DIFF.normal, root: new THREE.Group(), towers: [], foes: [], shots: [], chips: [], queue: [], t: 0, wave: 0, phase: 'build', fast: 1, kills: 0, heroKills: 0, lost: 0, sel: 'archer'};
+  TD = {on: true, opts: o, len: o.len === undefined ? 0 : o.len, diff: TDC.DIFF[o.diff] || TDC.DIFF.normal, root: new THREE.Group(), towers: [], foes: [], shots: [], chips: [], queue: [], t: 0, wave: 0, phase: 'build', fast: 1, kills: 0, heroKills: 0, lost: 0, sel: 'archer'};
   const S = TD; S.gold = S.diff.gold; S.lives = S.diff.lives; S.histMark = history.length; scene.add(S.root);   // 되돌리기는 이 판에서 쌓은 블럭까지만
   const why = tdPrepare(true);
   if (why) { scene.remove(S.root); TD = {on: false}; $('tdHud').hidden = true; document.body.classList.remove('tdef'); toast('🏰 ' + why + ' · 시작 창에서 성 지키기 맵을 골라 보세요'); return; }
@@ -9839,6 +9843,20 @@ function tdBegin(o) {
   const msg = (S.flagCastle ? '🔵 파란 깃발이 성' : '👑 보물 상자가 성') + ' · ' + (S.flagSpawn ? '🔴 빨간 깃발에서' : '🔴 빨간 고리에서') + ' 적이 나와요';
   toast('🏰 ' + msg);
 }
+// 웨이브 구성: 1~10은 TDC.WAVE, 그 뒤는 웨이브 번호로 정해지는 섞음(5의 배수마다 대장, 10마다 대장이 하나씩 늘어남)
+function tdWaveList(n) {
+  if (n <= TDC.WAVE.length) return TDC.WAVE[n - 1];
+  let sd = (n * 7919) % 233280; const rnd = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
+  const kinds = ['pirate', 'ninja', 'viking', 'pig', 'bird'], out = [], m = n - 10;
+  const groups = 3 + Math.min(4, Math.floor(m / 6)), per = Math.round(8 + m * 0.7);
+  for (let g = 0; g < groups; g++) {
+    const k = kinds[Math.floor(rnd() * kinds.length)], heavy = k === 'viking';
+    out.push([k, Math.max(3, Math.round(per * (heavy ? 0.6 : 1) * (0.8 + rnd() * 0.4))), Math.max(0.22, (heavy ? 1.0 : 0.7) - m * 0.012)]);
+  }
+  if (n % 5 === 0) out.splice(1, 0, ['boss', 1 + Math.floor(m / 10), 5]);
+  return out;
+}
+const tdLen = S => S.len || Infinity, tdWaveTxt = S => S.len ? S.wave + '/' + S.len : S.wave + ' ♾';
 function tdStartWave() {
   const S = TD; if (!S.on || S.phase !== 'build' || S.done) return;
   if (S.brick) tdBrick(false);
@@ -9846,17 +9864,22 @@ function tdStartWave() {
   if (S.blocked) { toast('⚠ ' + S.blocked); tdBarSync(); return; }
   S.wave++; S.phase = 'wave'; S.wt = 0; S.queue = []; S.dots.material = tdDotMat;
   let t = 0, si = 0;
-  for (const [k, n, gap] of TDC.WAVE[Math.min(S.wave, TDC.WAVE.length) - 1]) { for (let i = 0; i < n; i++) { S.queue.push({k, at: t, si: si++}); t += gap; } t += 0.6; }
+  for (const [k, n, gap] of tdWaveList(S.wave)) { for (let i = 0; i < n; i++) { S.queue.push({k, at: t, si: si++}); t += gap; } t += 0.6; }
   S.queue.sort((a, b) => a.at - b.at); S.total = S.queue.length;
-  tdBig('🌊 웨이브 ' + S.wave + (S.wave === TDC.WAVES ? ' (마지막!)' : ''), 1.6); chime([392, 523, 659], 0.1, 'square', 0.04);
+  tdBig('🌊 웨이브 ' + S.wave + (S.wave === S.len ? ' (마지막!)' : S.wave % 5 === 0 ? ' · 대장 등장!' : ''), 1.6); chime([392, 523, 659], 0.1, 'square', 0.04);
   tdSelect(null); tdBarSync();
 }
 function tdWaveDone() {
   const S = TD, bonus = Math.round((20 + 6 * S.wave) * S.diff.pay);
   S.gold += bonus; S.phase = 'build';
   const bk = 'td_' + S.opts.diff; if ((badgeData.best[bk] || 0) < S.wave) { badgeData.best[bk] = S.wave; saveBadges(); }
-  if (S.wave >= TDC.WAVES) { tdEnd(true); return; }
-  tdBig('웨이브 ' + S.wave + ' 막았어요!<br><small style="font-size:.5em">보너스 💰+' + bonus + '</small>', 2.4); chime([523, 659, 784, 1047], 0.1, 'triangle', 0.05);
+  if (S.wave === 10) { earn('tdwin'); if (!S.lost) earn('tdperfect'); }
+  if (S.wave === 30) earn('tdendless');
+  if (S.wave >= tdLen(S)) { tdEnd(true); return; }
+  if (S.wave % 10 === 0) {   // 10웨이브마다 잔치: 보너스 두 배 + 불꽃
+    S.gold += bonus; fireworksShow(6); chime([523, 659, 784, 1047, 1319], 0.1, 'square', 0.05);
+    tdBig('🎉 ' + S.wave + '웨이브 돌파!<br><small style="font-size:.5em">보너스 💰+' + bonus * 2 + ' · 적이 더 세져요</small>', 3);
+  } else { tdBig('웨이브 ' + S.wave + ' 막았어요!<br><small style="font-size:.5em">보너스 💰+' + bonus + '</small>', 2.4); chime([523, 659, 784, 1047], 0.1, 'triangle', 0.05); }
   if (S.navGen !== PLAY.gen) { S.blocked = tdPrepare(false); if (!S.blocked) tdPathViz(); }
   tdBarSync();
 }
@@ -9864,7 +9887,7 @@ function tdEnd(win) {
   const S = TD; if (S.done) return;
   S.done = true; S.win = win; S.phase = 'done';
   if (S.hero) tdHeroOff(); if (S.brick) tdBrick(false);
-  if (win) { earn('tdwin'); if (!S.lost) earn('tdperfect'); chime([523, 659, 784, 1047, 1319], 0.12, 'square', 0.05); fireworksShow(10); tdBig('🏆 성을 지켜 냈어요!'); }
+  if (win) { chime([523, 659, 784, 1047, 1319], 0.12, 'square', 0.05); fireworksShow(10); tdBig('🏆 성을 지켜 냈어요!'); }
   else { tone(220, 0.7, 'triangle', 0.06, 100); tdBig('😵 성을 빼앗겼어요…'); }
   tdBarSync();
   setTimeout(() => { if (TD === S && S.on) tdResult(); }, 2600);
@@ -9872,7 +9895,7 @@ function tdEnd(win) {
 function tdResult() {
   const S = TD, p = $('tdPanel');
   p.innerHTML = `<h3>${S.win ? '🏆 성을 지켜 냈어요!' : '😵 성을 빼앗겼어요'}</h3><p class="sub">${S.diff.name} · ${S.win ? '모든 웨이브를 막았어요' : '웨이브 ' + S.wave + '에서 멈췄어요'}</p>
-<table><tr><td>막아 낸 웨이브</td><td>${S.win ? S.wave : S.wave - 1} / ${TDC.WAVES}</td></tr><tr><td>물리친 적</td><td>${S.kills}</td></tr><tr><td>남은 목숨</td><td>❤ ${S.lives}</td></tr><tr><td>수비대</td><td>${S.towers.length}</td></tr>${S.heroKills ? `<tr><td>🗡 내 기사가 물리친 적</td><td>${S.heroKills}</td></tr>` : ''}</table>
+<table><tr><td>막아 낸 웨이브</td><td>${S.win ? S.wave : S.wave - 1}${S.len ? ' / ' + S.len : ' (♾)'}</td></tr>${(badgeData.best['td_' + S.opts.diff] || 0) <= (S.win ? S.wave : S.wave - 1) && (S.win ? S.wave : S.wave - 1) > 0 ? '<tr><td>🏅 최고 기록</td><td>새 기록!</td></tr>' : ''}<tr><td>물리친 적</td><td>${S.kills}</td></tr><tr><td>남은 목숨</td><td>❤ ${S.lives}</td></tr><tr><td>수비대</td><td>${S.towers.length}</td></tr>${S.heroKills ? `<tr><td>🗡 내 기사가 물리친 적</td><td>${S.heroKills}</td></tr>` : ''}</table>
 <div class="row"><button class="ghost" type="button" id="tdQuit">끝내기</button><button type="button" id="tdAgain">한 판 더</button></div>`;
   p.hidden = false; $('tdBig').textContent = '';
   $('tdQuit').onclick = () => tdStop(); $('tdAgain').onclick = () => { const o = S.opts; tdStop(true); tdBegin(o); };
@@ -9928,7 +9951,7 @@ function tdStep(dt) {
   // 화면
   $('tdLives').textContent = '❤ ' + S.lives; $('tdLives').classList.toggle('hurt', S.hurtT > 0);
   $('tdGold').textContent = '💰 ' + S.gold; $('tdGold').classList.toggle('pop', S.coinT > 0);
-  $('tdWave').textContent = '🌊 ' + S.wave + '/' + TDC.WAVES;
+  $('tdWave').textContent = '🌊 ' + tdWaveTxt(S);
   if (S.hurtT > 0) S.hurtT -= dt; if (S.coinT > 0) S.coinT -= dt;
   $('tdHurt').style.opacity = Math.max(0, (S.hurtT || 0) * 1.4);
   const pr = $('tdProg'); if (pr) { const left = S.queue.length + S.foes.length; pr.textContent = '남은 적 ' + left + ' / ' + S.total; }
